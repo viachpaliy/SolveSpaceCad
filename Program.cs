@@ -9,7 +9,8 @@ internal static class Program
     {
         System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
         if(args.Length >= 1 && args[0] == "--selftest") return SelfTest.Run(args.Skip(1).ToArray());
-        I18n.Load();
+        if(args.Length >= 1 && args[0] == "--camtest") return Cam.CamTest.Run(args.Skip(1).ToArray());
+        I18n.Load("en_US");
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         return 0;
     }

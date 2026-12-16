@@ -50,11 +50,26 @@ public sealed partial class GraphicsWindow
         DrawSelection(Hover, true, canvas);
         foreach(Selection s in SelectionList) DrawSelection(s, false, canvas);
 
+        DrawToolpath(canvas);
+
         if(ExtraLineDraw) {
             Stroke st = StyleStroke(Style.Datum);
             st.Width = 1; st.Front = true;
             canvas.DrawLine(ExtraLineA, ExtraLineB, st);
         }
+    }
+
+    /// <summary>The toolpath from the CAM menu: cutting moves in cyan, rapid moves in dashed red.</summary>
+    void DrawToolpath(Canvas canvas)
+    {
+        SolveSpaceCad.Cam.CamResult r = SolveSpaceCad.Cam.CamJob.Current;
+        if(r == null || !SolveSpaceCad.Cam.CamJob.ShowToolpath || canvas is not RenderCanvas) return;
+        var cut = new Stroke { Color = RgbaColor.From(0, 200, 255), Width = 1, ZIndex = 5, Front = true };
+        var rapid = new Stroke {
+            Color = RgbaColor.From(255, 80, 80), Width = 1, ZIndex = 5, Front = true,
+            Stipple = StipplePattern.ShortDash, StippleScale = 4,
+        };
+        foreach(SolveSpaceCad.Cam.ToolpathSegment s in r.Segments) canvas.DrawLine(s.A, s.B, s.Rapid ? rapid : cut);
     }
 
     void DrawSelection(Selection s, bool isHovered, Canvas canvas)

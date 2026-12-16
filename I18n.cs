@@ -5,7 +5,7 @@ namespace SolveSpaceCad;
 
 /// <summary>
 /// The translations of the original (res/locales/*.po), looked up like _() and C_() in
-/// src/resource.cpp. The locale follows the system, as in the original.
+/// src/resource.cpp. The application loads en_US; pass another locale to Load to use a translation.
 /// </summary>
 public static class I18n
 {

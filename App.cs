@@ -28,6 +28,12 @@ public sealed class App : Application
                 if(Enum.TryParse(args[ci + 1], out UI.Command c)) cmds.Add(c);
                 args.RemoveRange(ci, 2);
             }
+            // --cam Operation (repeatable): generate this CAM toolpath with its default settings.
+            var cams = new List<Cam.CamOp>();
+            for(int ci; (ci = args.IndexOf("--cam")) >= 0 && ci + 1 < args.Count;) {
+                if(Enum.TryParse(args[ci + 1], out Cam.CamOp op)) cams.Add(op);
+                args.RemoveRange(ci, 2);
+            }
             // --last-group: activate the last group first.
             bool lastGroup = args.Remove("--last-group");
             bool demo = args.Remove("--demo");
@@ -36,6 +42,7 @@ public sealed class App : Application
             if(ei >= 0 && ei + 1 < args.Count) { exportDir = args[ei + 1]; args.RemoveRange(ei, 2); }
             var main = new UI.MainWindow(args.FirstOrDefault(a => !a.StartsWith("--"))) {
                 SnapshotFile = snapshot, SnapshotCommands = cmds, SnapshotLastGroup = lastGroup, SnapshotDemo = demo, SnapshotExportDir = exportDir,
+                SnapshotCam = cams,
             };
             desktop.MainWindow = main;
         }

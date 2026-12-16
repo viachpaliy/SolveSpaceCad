@@ -26,6 +26,9 @@ public enum Command
     WhereDragged, Comment, Relation,
     // Analyze
     Volume, Area, Perimeter, Interference, NakedEdges, CenterOfMass, ShowDof, TracePt, StopTracing, StepDim,
+    // CAM
+    CamFaceMill, CamPocket, CamAdaptive, CamContour, CamDrill, CamEngrave, CamVCarve, CamDropCutter,
+    CamWaterline, CamShowToolpath, CamClearToolpath, CamExportGCode,
     // Help
     Locale, Website, GitHub, About,
 }
@@ -210,6 +213,22 @@ public static class Menus
         E(1, "&Trace Point", Command.TracePt, C | S | 't'),
         E(1, "&Stop Tracing...", Command.StopTracing, C | S | 's'),
         E(1, "Step &Dimension...", Command.StepDim, C | S | 'd'),
+
+        E(0, "CA&M", Command.None),
+        E(1, "&Face Milling...", Command.CamFaceMill),
+        E(1, "&Pocket...", Command.CamPocket),
+        E(1, "&Adaptive Clearing...", Command.CamAdaptive),
+        E(1, "&Contour (Profile)...", Command.CamContour),
+        E(1, "&Drilling...", Command.CamDrill),
+        E(1, "&Engraving...", Command.CamEngrave),
+        E(1, "&V-Carving...", Command.CamVCarve),
+        Sep(),
+        E(1, "3d &Finishing (Drop Cutter)...", Command.CamDropCutter),
+        E(1, "3d &Waterline...", Command.CamWaterline),
+        Sep(),
+        E(1, "&Show Toolpath", Command.CamShowToolpath, 0, KC),
+        E(1, "C&lear Toolpath", Command.CamClearToolpath),
+        E(1, "E&xport G-code...", Command.CamExportGCode),
 
         E(0, "&Help", Command.None),
         E(1, "&Language", Command.Locale),

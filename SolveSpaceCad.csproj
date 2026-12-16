@@ -17,6 +17,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="SolveSpace.Net.CAM" Version="0.1.0-preview1" />
     <PackageReference Include="SolveSpace.Net.Geometry" Version="0.1.0-preview1" />
     <PackageReference Include="SolveSpace.Net.Sketch" Version="0.1.0-preview1" />
     <PackageReference Include="SolveSpace.Net.Surfaces" Version="0.1.0-preview1" />

@@ -374,7 +374,8 @@ public static class SS
     static bool IsFileCommand(Command c) => c is Command.New or Command.Open or Command.OpenRecent or Command.Save
         or Command.SaveAs or Command.ExportImage or Command.ExportView or Command.ExportSection or Command.ExportWireframe
         or Command.ExportMesh or Command.ExportSurfaces or Command.Import or Command.Exit or Command.GroupLink
-        or Command.GroupRecent or Command.Image or Command.FullScreen or Command.ShowTextWnd or Command.Locale;
+        or Command.GroupRecent or Command.Image or Command.FullScreen or Command.ShowTextWnd or Command.Locale
+        or (>= Command.CamFaceMill and <= Command.CamExportGCode);
 
     public static void ActivateCommand(Command id)
     {

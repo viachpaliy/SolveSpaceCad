@@ -6,6 +6,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform.Storage;
+using SolveSpaceCad.Cam;
 using SolveSpaceCad.Export;
 using SolveSpaceCad.Model;
 
@@ -81,6 +82,7 @@ public sealed class MainWindow : Window
     public string SnapshotFile;
     public List<Command> SnapshotCommands = new();
     public bool SnapshotLastGroup, SnapshotDemo;
+    public List<CamOp> SnapshotCam = new();
     public string SnapshotExportDir;
 
     /// <summary>--export-dir: save the sketch and export it in every format, then read the files back.</summary>
@@ -163,6 +165,15 @@ public sealed class MainWindow : Window
         foreach(Command c in SnapshotCommands) {
             SS.ActivateCommand(c);
             await Task.Delay(300);
+        }
+        foreach(CamOp op in SnapshotCam) {
+            try {
+                CamInput input = CamJob.CollectInput();
+                CamJob.SetCurrent(CamJob.Generate(CamJob.SettingsFor(op, input), input));
+            } catch(Exception ex) {
+                Console.Error.WriteLine($"cam {op}: {ex.Message}");
+            }
+            SS.GW.Invalidate(true);
         }
         await Task.Delay(1500);
         if(SnapshotExportDir != null) ExportForTest(SnapshotExportDir);
@@ -273,6 +284,9 @@ public sealed class MainWindow : Window
             Check(Command.SelWorkplane, inWp);
             Check(Command.FreeIn3d, !inWp);
         }
+        Check(Command.CamShowToolpath, CamJob.ShowToolpath);
+        Enable(Command.CamClearToolpath, CamJob.Current != null);
+        Enable(Command.CamExportGCode, CamJob.Current != null);
         Enable(Command.Undo, SS.CanUndo);
         Enable(Command.Redo, SS.CanRedo);
         RebuildRecent(_openRecent, f => _ = ConfirmDiscardThen(() => SS.LoadFile(f)));
@@ -391,6 +405,18 @@ public sealed class MainWindow : Window
         Add("Zoom to Fit", Command.ZoomToFit);
         cm.Closed += (_, _) => gw.Invalidate();
         cm.Open(_graphics);
+    }
+
+    // ---- CAM ---------------------------------------------------------------------------------
+    async Task RunCam(CamOp op)
+    {
+        CamInput input = CamJob.CollectInput();
+        CamResult r = await CamDialog.Run(this, op, input);
+        if(r == null) return;
+        CamJob.SetCurrent(r);
+        CamJob.ShowToolpath = true;
+        SS.GW.Invalidate(true);
+        SS.Message(CamJob.Summary(r) + "\n\nUse CAM → Export G-code to save the program.");
     }
 
     // ---- messages ----------------------------------------------------------------------------
@@ -604,8 +630,33 @@ public sealed class MainWindow : Window
                 SS.SaveSettings();
                 break;
             case Command.Locale:
-                SS.Message(I18n.T("The language follows the system's settings."));
+                SS.Message("The interface language is English.");
                 break;
+
+            // CAM
+            case Command.CamFaceMill: await RunCam(CamOp.FaceMilling); break;
+            case Command.CamPocket: await RunCam(CamOp.Pocket); break;
+            case Command.CamAdaptive: await RunCam(CamOp.Adaptive); break;
+            case Command.CamContour: await RunCam(CamOp.Contour); break;
+            case Command.CamDrill: await RunCam(CamOp.Drilling); break;
+            case Command.CamEngrave: await RunCam(CamOp.Engraving); break;
+            case Command.CamVCarve: await RunCam(CamOp.VCarving); break;
+            case Command.CamDropCutter: await RunCam(CamOp.DropCutter); break;
+            case Command.CamWaterline: await RunCam(CamOp.Waterline); break;
+            case Command.CamShowToolpath:
+                CamJob.ShowToolpath = !CamJob.ShowToolpath;
+                break;
+            case Command.CamClearToolpath:
+                CamJob.Clear();
+                break;
+            case Command.CamExportGCode: {
+                CamResult r = CamJob.Current;
+                if(r == null) { SS.Error("There is no toolpath to export. Generate one from the CAM menu first."); break; }
+                string f = await PickSave("Export G-code", "nc", Type("G-code", "nc", "ngc", "gcode", "tap"));
+                if(f == null) break;
+                CamJob.WriteGCode(r, f);
+                break;
+            }
         }
     }
 }
