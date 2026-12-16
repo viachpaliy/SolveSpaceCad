@@ -85,6 +85,9 @@ public sealed class Group
 
     public bool IsSolvedOkay => SolvedHow == SolveStatus.Okay || (AllowRedundant && SolvedHow == SolveStatus.RedundantOkay);
 
+    /// <summary>A group linked to an STL file: its triangles, placed by the group's transform.</summary>
+    public bool IsLinkedMesh => Type == GroupType.Linked && LinkedMeshes.IsMeshFile(ImpFile);
+
     public bool IsMeshGroup => Type is GroupType.Extrude or GroupType.Lathe or GroupType.Revolve
         or GroupType.Helix or GroupType.Rotate or GroupType.Translate;
 
@@ -656,6 +659,8 @@ public sealed class Group
                         }
                     }
                 }
+            } else if(IsLinkedMesh) {
+                ThisMesh = LinkedMesh(sk);
             } else if(Type == GroupType.Lathe && haveSrc) {
                 Group src = sk.GetGroup(OpA);
                 Vector pt = sk.GetEntity(PredefOrigin).PointGetNum();
@@ -692,14 +697,36 @@ public sealed class Group
             RunningShell = GenerateForBoolean(prevs, ThisShell, srcg.MeshCombine);
             if(srcg.MeshCombine != CombineAs.Assemble) RunningShell.MergeCoincidentSurfaces();
             BooleanFailed = RunningShell.BooleanFailed;
+            // Triangle meshes (linked STL files) are assembled with the meshes before them.
+            RunningMesh.MakeFromAssemblyOf(prevg?.RunningMesh ?? new SMesh(), ThisMesh);
         } catch(Exception ex) {
             System.Diagnostics.Debug.WriteLine("shell generation failed: " + ex);
             BooleanFailed = true;
             Group prevg = srcg.RunningMeshGroup(sk);
             RunningShell = new SShell();
             if(prevg != null) RunningShell.MakeFromCopyOf(prevg.RunningShell);
+            RunningMesh = new SMesh();
+            RunningMesh.MakeFromAssemblyOf(prevg?.RunningMesh ?? new SMesh(), ThisMesh);
         }
         return BooleanFailed != prevBooleanFailed;
+    }
+
+    /// <summary>The triangles of the linked STL file, scaled, rotated and moved by the group, in its color.</summary>
+    SMesh LinkedMesh(Sketch sk)
+    {
+        var m = new SMesh();
+        SMesh src = LinkedMeshes.Read(ImpFile);
+        if(src == null) return m;
+        Vector t = sk.VectorFrom(Param(0), Param(1), Param(2));
+        var q = new Quaternion(sk.GetParam(Param(3)).Value, sk.GetParam(Param(4)).Value,
+                               sk.GetParam(Param(5)).Value, sk.GetParam(Param(6)).Value);
+        if(q.Magnitude() < 1e-9) q = Quaternion.Identity;
+        q = q.WithMagnitude(1);
+        double s = Scale == 0 ? 1 : Scale;
+        Vector P(Vector p) => q.Rotate(p.ScaledBy(s)).Plus(t);
+        var meta = new STriMeta(0, Color);
+        foreach(STriangle tr in src.L) m.AddTriangle(meta, P(tr.A), P(tr.B), P(tr.C));
+        return m;
     }
 
     static void SetFace(ShellSurface shs, uint face) { shs.Face = face; shs.S.Face = face; }

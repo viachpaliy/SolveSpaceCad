@@ -9,6 +9,7 @@ using Avalonia.Platform.Storage;
 using SolveSpaceCad.Cam;
 using SolveSpaceCad.Export;
 using SolveSpaceCad.Model;
+using SolveSpaceCad.Relief;
 
 namespace SolveSpaceCad.UI;
 
@@ -287,6 +288,7 @@ public sealed class MainWindow : Window
         Check(Command.CamShowToolpath, CamJob.ShowToolpath);
         Enable(Command.CamClearToolpath, CamJob.Current != null);
         Enable(Command.CamExportGCode, CamJob.Current != null);
+        Enable(Command.ReliefGCode, ReliefMeshSources().Count > 0);
         Enable(Command.Undo, SS.CanUndo);
         Enable(Command.Redo, SS.CanRedo);
         RebuildRecent(_openRecent, f => _ = ConfirmDiscardThen(() => SS.LoadFile(f)));
@@ -417,6 +419,148 @@ public sealed class MainWindow : Window
         CamJob.ShowToolpath = true;
         SS.GW.Invalidate(true);
         SS.Message(CamJob.Summary(r) + "\n\nUse CAM → Export G-code to save the program.");
+    }
+
+    // ---- Image Relief ------------------------------------------------------------------------
+    static bool _reliefPrefsLoaded;
+
+    static void LoadReliefPrefs()
+    {
+        if(_reliefPrefsLoaded) return;
+        ReliefPrefs.Load();
+        _reliefPrefsLoaded = true;
+    }
+
+    /// <summary>Image Relief → Relief from Image: a grayscale image becomes a relief mesh, saved as
+    /// an STL file and linked into the sketch as a new group.</summary>
+    async Task ReliefFromImage()
+    {
+        LoadReliefPrefs();
+        ReliefSizeSettings prefs = ReliefPrefs.Size;
+
+        // 1. The image.
+        IStorageFolder start = null;
+        try {
+            if(Directory.Exists(prefs.LastDir)) start = await StorageProvider.TryGetFolderFromPathAsync(prefs.LastDir);
+        } catch(Exception) { }
+        var picked = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
+            Title = "Select grayscale image", AllowMultiple = false, SuggestedStartLocation = start,
+            FileTypeFilter = new[] { Type("Images", "png", "jpg", "jpeg", "bmp", "gif", "webp"), FilePickerFileTypes.All },
+        });
+        string image = picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
+        if(image == null) return;
+
+        // 2. The dimensions.
+        ReliefSize v;
+        try {
+            v = await ReliefDialog.Run(this, image, prefs);
+        } catch(Exception ex) {
+            SS.Error("Image Relief: " + ex.Message);
+            return;
+        }
+        if(v == null) return;
+        prefs.LastDir = Path.GetDirectoryName(image) ?? "";
+        prefs.Height = v.Height; prefs.Base = v.Base; prefs.Invert = v.Invert;
+        prefs.Closed = v.Closed; prefs.KeepAspect = v.KeepAspect;
+        ReliefPrefs.Save();
+        await CreateRelief(image, v);
+    }
+
+    /// <summary>The relief of the image, saved as STL and linked into the sketch.</summary>
+    async Task CreateRelief(string image, ReliefSize v)
+    {
+        // 3. The mesh, saved next to the sketch (or the image, while the sketch is unsaved).
+        string dir = SS.SaveFile != null ? Path.GetDirectoryName(SS.SaveFile) : Path.GetDirectoryName(image);
+        string stl = UniqueFile(dir, "Relief_" + Path.GetFileNameWithoutExtension(image), ".stl");
+        int triangles;
+        Cursor = new Cursor(StandardCursorType.Wait);
+        try {
+            triangles = await Task.Run(() => {
+                double[,] gray = ReliefMesh.LoadGrayscale(image, v.Resolution);
+                var mesh = ReliefMesh.Build(gray, v.Length, v.Width, v.Height, v.Base, v.Invert, v.Closed);
+                ReliefMesh.WriteBinaryStl(mesh, stl, "Relief " + Path.GetFileName(image));
+                return mesh.L.Count;
+            });
+        } catch(Exception ex) {
+            SS.Error("Image Relief: " + ex.Message);
+            return;
+        } finally {
+            Cursor = Cursor.Default;
+        }
+
+        // 4. Linked into the sketch, as File → Link does it.
+        SS.GW.MenuGroup(Command.GroupLink, stl);
+        // A new linked group is placed beside the model; the relief belongs at the origin, as made.
+        Group rg = SS.SK.GetGroupOrNull(SS.SK.ActiveGroup);
+        if(rg != null && rg.IsLinkedMesh) {
+            for(int i = 0; i < 3; i++) SS.SK.GetParam(rg.Param(i)).Value = 0;
+            foreach(Group gi in SS.SK.Groups) gi.Clean = false;
+            SS.GenerateAll(Sketch.Gen.All);
+        }
+        SS.ActivateCommand(Command.NearestIso);
+        SS.ActivateCommand(Command.ZoomToFit);
+        SS.Message($"Relief: {triangles} triangles, {v.Length:0.##} x {v.Width:0.##} x {(v.Closed ? v.Base : 0) + v.Height:0.##} mm.\n\n" +
+                   $"The mesh is saved as\n{stl}\nand linked into the sketch as a new group.");
+    }
+
+    static string UniqueFile(string dir, string name, string ext)
+    {
+        string f = Path.Combine(dir, name + ext);
+        for(int i = 2; File.Exists(f); i++) f = Path.Combine(dir, $"{name}-{i}{ext}");
+        return f;
+    }
+
+    /// <summary>The meshes that relief G-code can be made for: every linked STL group, then the
+    /// solid of the active group.</summary>
+    static List<ReliefMeshSource> ReliefMeshSources()
+    {
+        var l = new List<ReliefMeshSource>();
+        if(SS.SK == null) return l;
+        foreach(Group g in SS.SK.GroupsInOrder) {
+            if(!g.IsLinkedMesh || g.ThisMesh.IsEmpty || g.Suppress) continue;
+            l.Add(new ReliefMeshSource($"{g.DescriptionString()} ({Path.GetFileName(g.ImpFile)})", g.ThisMesh, g.Name));
+        }
+        Group ag = SS.SK.GetGroupOrNull(SS.SK.ActiveGroup);
+        if(ag != null) {
+            ag.GenerateDisplayItems(SS.SK);
+            // Left out when it is just the active relief again.
+            bool sameAsRelief = ag.IsLinkedMesh && ag.DisplayMesh?.L.Count == ag.ThisMesh.L.Count;
+            if(ag.DisplayMesh != null && !ag.DisplayMesh.IsEmpty && !sameAsRelief)
+                l.Add(new ReliefMeshSource($"Solid model of the active group ({ag.DescriptionString()})", ag.DisplayMesh,
+                    SS.SaveFile != null ? Path.GetFileNameWithoutExtension(SS.SaveFile) : "model"));
+        }
+        return l;
+    }
+
+    /// <summary>Image Relief → G-code for Relief: drop-cutter, waterline or roughing toolpaths for a
+    /// relief mesh, written as G-code and shown in the model.</summary>
+    async Task ReliefGCode()
+    {
+        LoadReliefPrefs();
+        List<ReliefMeshSource> meshes = ReliefMeshSources();
+        if(meshes.Count == 0) { SS.Message("The sketch contains no mesh. Make one with Image Relief → Relief from Image."); return; }
+        // The selected linked group, or the active one, or the last relief.
+        int index = meshes.Count - 1;
+        Group ag = SS.SK.GetGroupOrNull(SS.SK.ActiveGroup);
+        int act = ag != null && ag.IsLinkedMesh ? meshes.FindIndex(m => ReferenceEquals(m.Mesh, ag.ThisMesh)) : -1;
+        if(act >= 0) index = act;
+        else {
+            int lastRelief = meshes.FindLastIndex(m => !m.Label.StartsWith("Solid model", StringComparison.Ordinal));
+            if(lastRelief >= 0) index = lastRelief;
+        }
+
+        ReliefGCodeResult r = await ReliefGCodeDialog.Run(this, meshes, index, ReliefPrefs.GCode);
+        if(r == null) return;
+        if(r.Preview) {
+            CamJob.SetCurrent(CamJob.FromProgram(r.Text, r.Origin, r.Stats.Safe, ReliefPrefs.GCode.Feed, CamOp.DropCutter));
+            CamJob.ShowToolpath = true;
+            SS.GW.Invalidate(true);
+        }
+        int minutes = (int)Math.Round(r.Stats.Minutes);
+        SS.Message(string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "G-code saved to:\n{0}\n\nLines: {1}\nPasses: {2}\nCutting length: {3:0} mm\n" +
+            "Lowest Z: {4:0.000}   Safe Z: {5:0.000} (work coords)\nEstimated cutting time: {6} h {7:00} min",
+            r.File, r.Stats.Lines, r.Stats.Passes, r.Stats.CutLength, r.Stats.ZMin, r.Stats.Safe, minutes / 60, minutes % 60));
     }
 
     // ---- messages ----------------------------------------------------------------------------
@@ -610,7 +754,7 @@ public sealed class MainWindow : Window
             }
 
             case Command.GroupLink: {
-                string f = await PickOpen(I18n.T("Link / Assemble"), SlvsType);
+                string f = await PickOpen(I18n.T("Link / Assemble"), SlvsType, Type("STL mesh", "stl"));
                 if(f == null) break;
                 SS.AddToRecent(f);
                 SS.GW.MenuGroup(Command.GroupLink, f);
@@ -649,6 +793,8 @@ public sealed class MainWindow : Window
             case Command.CamClearToolpath:
                 CamJob.Clear();
                 break;
+            case Command.ReliefCreate: await ReliefFromImage(); break;
+            case Command.ReliefGCode: await ReliefGCode(); break;
             case Command.CamExportGCode: {
                 CamResult r = CamJob.Current;
                 if(r == null) { SS.Error("There is no toolpath to export. Generate one from the CAM menu first."); break; }

@@ -29,6 +29,8 @@ public enum Command
     // CAM
     CamFaceMill, CamPocket, CamAdaptive, CamContour, CamDrill, CamEngrave, CamVCarve, CamDropCutter,
     CamWaterline, CamShowToolpath, CamClearToolpath, CamExportGCode,
+    // Image Relief
+    ReliefCreate, ReliefGCode,
     // Help
     Locale, Website, GitHub, About,
 }
@@ -229,6 +231,10 @@ public static class Menus
         E(1, "&Show Toolpath", Command.CamShowToolpath, 0, KC),
         E(1, "C&lear Toolpath", Command.CamClearToolpath),
         E(1, "E&xport G-code...", Command.CamExportGCode),
+
+        E(0, "&Image Relief", Command.None),
+        E(1, "&Relief from Image...", Command.ReliefCreate),
+        E(1, "&G-code for Relief...", Command.ReliefGCode),
 
         E(0, "&Help", Command.None),
         E(1, "&Language", Command.Locale),

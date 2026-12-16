@@ -51,6 +51,8 @@ public sealed class CamResult
     public MachineFrame Frame;
     public List<ToolpathSegment> Segments = new();
     public double CutLength, RapidLength, CutMinutes;
+    /// <summary>A whole program made elsewhere (Image Relief); exported as it is.</summary>
+    public string Program;
 }
 
 /// <summary>
@@ -86,6 +88,20 @@ public static class CamJob
     public static void Clear() => Current = null;
 
     public static void SetCurrent(CamResult r) => Current = r;
+
+    /// <summary>A finished G-code program as the current toolpath: its moves are drawn in the model,
+    /// with the work zero at <paramref name="workZero"/>, and CAM → Export G-code writes it as it is.</summary>
+    public static CamResult FromProgram(string gcode, Vector workZero, double safeZ, double feed, CamOp op)
+    {
+        var s = CamSettings.Defaults(op);
+        s.SafeHeight = safeZ; s.Feed = feed;
+        var r = new CamResult {
+            Settings = s, Path = Toolpath.ParseGCode(gcode), Program = gcode,
+            Frame = new MachineFrame(workZero, Vector.UnitX, Vector.UnitY, Vector.UnitZ),
+        };
+        BuildPreview(r);
+        return r;
+    }
 
     // ---- input ---------------------------------------------------------------------------
     /// <summary>
@@ -376,6 +392,7 @@ public static class CamJob
     /// <summary>The whole program: a header (units, spindle), the moves, and an end.</summary>
     public static string ProgramText(CamResult r)
     {
+        if(r.Program != null) return r.Program;
         CamSettings s = r.Settings;
         var inv = CultureInfo.InvariantCulture;
         var sb = new StringBuilder();

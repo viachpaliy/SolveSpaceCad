@@ -50,6 +50,8 @@ is in `bin/Release/net8.0/<rid>/publish/`.
 - **Units:** millimeters, meters, inches, feet and inches.
 - **Undo and redo**, plus cut, copy and paste (also with a transform).
 - **CAM:** toolpaths and G-code for milling (see [CAM](#cam)).
+- **Image Relief:** a relief mesh from a grayscale image, and G-code to mill it (see [Image Relief](#image-relief)).
+- **STL links:** **New Group → Link / Assemble** also links STL meshes into the model.
 
 ### File formats
 
@@ -61,6 +63,7 @@ is in `bin/Release/net8.0/<rid>/publish/`.
 | Export 3D wireframe   | DXF, DWG                  |
 | Export triangle mesh  | STL, Wavefront OBJ        |
 | Import                | DXF, DWG                  |
+| Link / Assemble       | `.slvs` (kept, not shown), STL meshes |
 
 DXF and DWG are read and written with [ACadSharp](https://github.com/DomCR/ACadSharp).
 
@@ -104,6 +107,50 @@ settings while the program runs.
 The programs have not been tried on a machine. Check every program in a simulator before you
 cut.
 
+## Image Relief
+
+The **Image Relief** menu is a port of the Image Relief workbench for FreeCAD. It uses the
+SolveSpace.Net packages: meshes from SolveSpace.Net.Surfaces, toolpaths from SolveSpace.Net.CAM.
+
+**Relief from Image** turns a grayscale image (PNG, JPEG, BMP, GIF or WebP) into a triangle mesh:
+
+1. Choose the image.
+2. Set the relief's size: length (X), width (Y, follows the image's aspect ratio if you want),
+   relief height (Z) and base thickness. Then set the resolution (the number of points along
+   the image's longest side) and the options: **Invert** makes dark areas high, and **Closed
+   solid** adds side walls and a bottom for a watertight mesh. The dialog shows the number of
+   triangles.
+3. White is high and black is low (transparent counts as white). The relief lies on the XY
+   plane from the origin, with its base on Z 0.
+
+The mesh is saved as a binary STL file, `Relief_<image>.stl`, next to the sketch (or next to
+the image while the sketch is unsaved). It is linked into the sketch as a new group. The
+`.slvs` file keeps the path to the STL relative to itself, so keep the two files together.
+
+**G-code for Relief** mills a relief mesh. You can also pick the solid of the active group.
+The dialog has four tabs:
+
+| Tab             | Settings |
+|-----------------|----------|
+| Work zero       | The XY zero at a corner, edge midpoint or center of the stock, the Z zero at its top or bottom, and extra offsets |
+| Tool            | Flat, ball, bull nose (corner radius) or V-bit (included angle); diameter, cutting length, tool number |
+| Toolpath        | Strategy, stepover, sampling, step-down, stock to leave, final depth (or the lowest relief point), safe height, path tolerance |
+| Speeds & feeds  | Spindle speed and direction, feed and plunge rates, plunge start height, dwell after spindle start, tool change (Tn M6), return to X0 Y0 |
+
+| Strategy                      | What it does |
+|-------------------------------|--------------|
+| Raster along X / along Y      | Finishing: zigzag passes, the cutter follows the surface (drop cutter) |
+| Raster cross X + Y            | Both rasters: a better surface, in twice the time |
+| Waterline                     | Contours at constant Z levels, for steep walls |
+| Roughing                      | Layers every step-down, leaving the stock to leave |
+| Roughing + finishing          | The roughing layers, then a finishing raster along X |
+
+The program is RS-274 G-code (GRBL, LinuxCNC, Mach3) in millimeters. It is written to the
+chosen file, and a summary gives the lines, passes, cutting length, lowest Z and estimated
+time. With **Show toolpath in 3D view** the moves are drawn over the model. **CAM → Export
+G-code** saves the program again, and **CAM → Clear Toolpath** removes the preview. The
+settings are kept between sessions in `SolveSpaceCad/relief.txt` in the application data folder.
+
 ## Language
 
 The interface is in English. Translations from the original are in `res/locales/*.po`;
@@ -126,6 +173,7 @@ Settings are saved to `SolveSpaceCad/settings.txt` in the user's application dat
 | `--demo`                      | Use the demo sketch for the snapshot.                               |
 | `--export-dir <dir>`          | Save the sketch, export it in every format, read the files back and write `log.txt`. |
 | `--cam <Operation>`           | Generate this CAM toolpath with default settings before the snapshot (repeatable). Names: `FaceMilling`, `Pocket`, `Adaptive`, `Contour`, `Drilling`, `Engraving`, `VCarving`, `DropCutter`, `Waterline`. |
+| `--relieftest <image> <out>`  | Build the relief of an image, check that it is watertight, link it into a sketch that is saved and loaded again, then run every relief strategy and check and write its G-code. |
 | `--camtest <file> [out]`      | Activate the last group of a `.slvs` file, run every CAM operation with default settings, check the heights of the moves, and write the G-code to `out`. Prints a report and exits. |
 
 Example:
@@ -139,9 +187,10 @@ dotnet run -- --selftest path/to/models
 | Path        | Contents                                                              |
 |-------------|-----------------------------------------------------------------------|
 | `Program.cs`, `App.cs` | Entry point and command-line handling                       |
-| `Model/`    | The sketch model: entities, constraints, groups, expressions, the `.slvs` reader and writer |
-| `UI/`       | Main window, graphics window (drawing, mouse, menus), property browser, toolbar, fonts, CAM dialog |
+| `Model/`    | The sketch model: entities, constraints, groups, expressions, the `.slvs` reader and writer, linked STL meshes |
+| `UI/`       | Main window, graphics window (drawing, mouse, menus), property browser, toolbar, fonts, CAM and Image Relief dialogs |
 | `Export/`   | Import and export (DXF/DWG, SVG, PDF, STL, OBJ)                       |
+| `Relief/`   | Image Relief: height map and mesh, relief toolpaths and G-code, settings, and `--relieftest` |
 | `Cam/`      | The CAM module: operation settings, toolpath generation, preview, G-code, and `--camtest` |
 | `I18n.cs`   | Loading of the `.po` translations                                     |
 | `SelfTest.cs` | The `--selftest` check                                              |

@@ -375,7 +375,7 @@ public static class SS
         or Command.SaveAs or Command.ExportImage or Command.ExportView or Command.ExportSection or Command.ExportWireframe
         or Command.ExportMesh or Command.ExportSurfaces or Command.Import or Command.Exit or Command.GroupLink
         or Command.GroupRecent or Command.Image or Command.FullScreen or Command.ShowTextWnd or Command.Locale
-        or (>= Command.CamFaceMill and <= Command.CamExportGCode);
+        or (>= Command.CamFaceMill and <= Command.CamExportGCode) or Command.ReliefCreate or Command.ReliefGCode;
 
     public static void ActivateCommand(Command id)
     {

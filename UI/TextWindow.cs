@@ -475,6 +475,7 @@ public sealed partial class TextWindow
         } else if(g.Type == GroupType.Linked) {
             Printf(true, " %Ftlink geometry from file%E");
             Printf(false, "%Ba   '%s'", g.ImpFile);
+            if(!File.Exists(g.ImpFile)) Printf(false, "%Bd   %Fxthe file is missing%E");
             Printf(false, "%Bd   %Ftscaled by%E %# %Fl%Ll%f%D[change]%E", g.Scale,
                 (LinkFunction)((_, _) => EditGroupValue(14, g.Scale.ToString(CultureInfo.InvariantCulture), (gg, str) => {
                     var e = ExpressionParser.ParseConstant(str);

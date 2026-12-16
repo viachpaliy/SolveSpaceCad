@@ -49,6 +49,15 @@ public static class SlvsFile
         var w = new W(sb);
         sb.Append("SolveSpaceREVa\n\n\n");
 
+        // Linked files are saved by their path relative to this file, with '/', as the original does.
+        if(filename != null) {
+            string dir = Path.GetDirectoryName(Path.GetFullPath(filename)) ?? "";
+            foreach(Group g in sk.Groups) {
+                if(g.Type != GroupType.Linked || string.IsNullOrEmpty(g.ImpFile)) continue;
+                g.ImpFileRel = Path.GetRelativePath(dir, g.ImpFile).Replace('\\', '/');
+            }
+        }
+
         foreach(Group g in sk.Groups.OrderBy(g => g.H)) {
             w.Xh("Group.h.v", g.H);
             w.D("Group.type", (int)g.Type);
@@ -228,7 +237,20 @@ public static class SlvsFile
     public static LoadResult Load(string filename)
     {
         byte[] data = File.ReadAllBytes(filename);
-        return LoadFromBytes(data);
+        LoadResult res = LoadFromBytes(data);
+        ResolveLinkedFiles(res.Sketch, filename);
+        return res;
+    }
+
+    /// <summary>The full paths of the linked files, from their paths relative to <paramref name="filename"/>.</summary>
+    public static void ResolveLinkedFiles(Sketch sk, string filename)
+    {
+        if(sk == null || filename == null) return;
+        string dir = Path.GetDirectoryName(Path.GetFullPath(filename)) ?? "";
+        foreach(Group g in sk.Groups) {
+            if(g.Type != GroupType.Linked || string.IsNullOrEmpty(g.ImpFileRel)) continue;
+            g.ImpFile = Path.GetFullPath(Path.Combine(dir, g.ImpFileRel.Replace('/', Path.DirectorySeparatorChar)));
+        }
     }
 
     public static LoadResult LoadFromBytes(byte[] data)
