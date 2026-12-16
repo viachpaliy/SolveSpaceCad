@@ -133,14 +133,20 @@ public sealed class PickCanvas : Canvas
     public double MinDistance;
     public int MaxZIndex;
     public double MinDepth;
+    /// <summary>Of the closest thing drawn: the point of it closest to the mouse, on the screen,
+    /// and its depth toward the viewer (to tell whether a solid hides it).</summary>
+    public Point2d MinAt;
+    public double MinAtDepth;
 
-    void DoCompare(double distance, int zIndex, double depth)
+    void DoCompare(double distance, int zIndex, double depth, Point2d at, double atDepth)
     {
         if(distance > SelRadius) return;
         if((zIndex == MaxZIndex && distance < MinDistance) || zIndex > MaxZIndex) {
             MinDistance = distance;
             MaxZIndex = zIndex;
             MinDepth = depth;
+            MinAt = at;
+            MinAtDepth = atDepth;
         }
     }
 
@@ -148,7 +154,12 @@ public sealed class PickCanvas : Canvas
     {
         Point2d ap = Camera.ProjectPoint(a), bp = Camera.ProjectPoint(b);
         double d = Point.DistanceToLine(ap, bp.Minus(ap), true) - s.Width / 2;
-        DoCompare(Math.Max(0, d), s.ZIndex, -Math.Max(Camera.Depth(a), Camera.Depth(b)));
+        // The point of the segment closest to the mouse (the projection is orthographic, so the
+        // same fraction along it in 3d).
+        double dx = bp.X - ap.X, dy = bp.Y - ap.Y, len2 = dx * dx + dy * dy;
+        double t = len2 > 1e-12 ? Math.Clamp(((Point.X - ap.X) * dx + (Point.Y - ap.Y) * dy) / len2, 0, 1) : 0;
+        Vector p = a.Plus(b.Minus(a).ScaledBy(t));
+        DoCompare(Math.Max(0, d), s.ZIndex, -Math.Max(Camera.Depth(a), Camera.Depth(b)), Camera.ProjectPoint(p), Camera.Depth(p));
     }
 
     public override void DrawQuad(Vector a, Vector b, Vector c, Vector d, RgbaColor fill, int zIndex)
@@ -164,13 +175,14 @@ public sealed class PickCanvas : Canvas
             if(sg != 0) { if(sign == 0) sign = sg; else if(sg != sign) inside = false; }
             min = Math.Min(min, Point.DistanceToLine(p0, p1.Minus(p0), true));
         }
-        DoCompare(inside ? 0 : min, zIndex, -Camera.Depth(a));
+        double qd = Math.Max(Math.Max(Camera.Depth(a), Camera.Depth(b)), Math.Max(Camera.Depth(c), Camera.Depth(d)));
+        DoCompare(inside ? 0 : min, zIndex, -Camera.Depth(a), Point, qd);
     }
 
     public override void DrawPoint(Vector p, in Stroke s)
     {
         double d = Point.DistanceTo(Camera.ProjectPoint(p)) - s.Width / 2;
-        DoCompare(Math.Max(0, d), s.ZIndex, -Camera.Depth(p));
+        DoCompare(Math.Max(0, d), s.ZIndex, -Camera.Depth(p), Camera.ProjectPoint(p), Camera.Depth(p));
     }
 
     public bool Pick(Action draw)

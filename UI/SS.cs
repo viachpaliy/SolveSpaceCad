@@ -366,7 +366,6 @@ public static class SS
         GW.Cam.Offset = Vector.Zero;
         GenerateAll(Sketch.Gen.All);
         Group ag = SK.GetGroupOrNull(SK.ActiveGroup);
-        if(ag != null) GW.ShowFaces = !(ag.Type is GroupType.DrawingWorkplane or GroupType.Drawing3d);
         GW.ZoomToFit(false);
         UndoClear();
         Unsaved = false;

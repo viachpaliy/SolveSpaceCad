@@ -260,7 +260,6 @@ public sealed partial class TextWindow
         if(g == null) return;
         SK.ActiveGroup = v;
         g.Visible = true;
-        GW.ShowFaces = !(g.Type is GroupType.DrawingWorkplane or GroupType.Drawing3d);
         SK.MarkGroupDirty(v);
         GW.ClearSuper();
         SS.GenerateAll();

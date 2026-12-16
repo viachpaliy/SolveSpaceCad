@@ -1,5 +1,6 @@
 using SolveSpace.Geometry;
 using SolveSpace.Sketch;
+using SolveSpace.Surfaces;
 using SolveSpaceCad.Model;
 
 namespace SolveSpaceCad.UI;
@@ -45,7 +46,17 @@ public sealed partial class GraphicsWindow
     // What is shown (the toolbar of the text window).
     public bool ShowWorkplanes, ShowNormals = true, ShowPoints = true, ShowConstruction = true;
     public ShowConstraintMode ShowConstraints = ShowConstraintMode.ShowAll;
-    public bool ShowFaces = true, ShowShaded = true, ShowEdges = true, ShowOutlines, ShowMesh;
+    public bool ShowShaded = true, ShowEdges = true, ShowOutlines, ShowMesh;
+    /// <summary>Whether faces can be hovered and selected: kept apart for sketch groups (off by
+    /// default, so the sketch is easy to pick) and for groups that make solids (on), as
+    /// showFacesDrawing and showFacesNonDrawing of the original.</summary>
+    public bool ShowFacesDrawing, ShowFacesNonDrawing = true;
+    public bool ShowFaces
+    {
+        get => ActiveGroupIsDrawing ? ShowFacesDrawing : ShowFacesNonDrawing;
+        set { if(ActiveGroupIsDrawing) ShowFacesDrawing = value; else ShowFacesNonDrawing = value; }
+    }
+    bool ActiveGroupIsDrawing => SK?.GetGroupOrNull(SK.ActiveGroup)?.Type is GroupType.DrawingWorkplane or GroupType.Drawing3d;
     public DrawOccludedAs DrawOccludedAs = DrawOccludedAs.Invisible;
     public bool ShowSnapGrid, DimSolidModel = true, ShowToolbar = true, ShowTextWindow = true;
     public bool ShowDof;
@@ -375,6 +386,7 @@ public sealed partial class GraphicsWindow
     {
         _hoverList.Clear();
         var canvas = new PickCanvas { Camera = Cam, Point = mp, SelRadius = 10 };
+        SMesh occluder = OccludingMesh();
 
         foreach(Entity e in SK.Entities) {
             if(!EntityIsVisible(e)) continue;
@@ -386,8 +398,10 @@ public sealed partial class GraphicsWindow
                 if(e.H != H_.RequestEntity(r.H, 1)) continue;
             }
             Entity ee = e;
-            if(canvas.Pick(() => DrawEntity(ee, DrawAs.Default, canvas)))
-                _hoverList.Add((new Selection(e.H, 0), canvas.MinDistance, canvas.MaxZIndex, canvas.MinDepth));
+            if(!canvas.Pick(() => DrawEntity(ee, DrawAs.Default, canvas))) continue;
+            // What the solid hides where it was hit is not drawn, so it can't be picked either.
+            if(occluder != null && IsOccluded(occluder, canvas.MinAt, canvas.MinAtDepth)) continue;
+            _hoverList.Add((new Selection(e.H, 0), canvas.MinDistance, canvas.MaxZIndex, canvas.MinDepth));
         }
         if(Pending.Operation == PendingOp.None) {
             foreach(Constraint c in SK.Constraints) {
@@ -413,6 +427,42 @@ public sealed partial class GraphicsWindow
             Hover = sel;
             Invalidate(faceHighlightChanged(sel));
         }
+    }
+
+    /// <summary>The solid that hides what is behind it: the shaded mesh of the active group,
+    /// unless occluded lines are drawn.</summary>
+    SMesh OccludingMesh()
+    {
+        if(!ShowShaded || DrawOccludedAs == DrawOccludedAs.Visible) return null;
+        Group g = SK.GetGroupOrNull(SK.ActiveGroup);
+        if(g == null) return null;
+        try { g.GenerateDisplayItems(SK); } catch(Exception) { return null; }
+        return g.DisplayMesh is { IsEmpty: false } m ? m : null;
+    }
+
+    /// <summary>Whether the surface of the mesh is in front of the point at <paramref name="at"/>
+    /// (on the screen) and <paramref name="depth"/> (toward the viewer, in pixels). Points on the
+    /// surface itself, such as the edges of a face, are not hidden: the tolerance allows for the
+    /// chord tolerance of curved surfaces.</summary>
+    bool IsOccluded(SMesh mesh, Point2d at, double depth)
+    {
+        Vector o = Cam.UnProjectPoint(at), n = Cam.Normal;
+        double tol = Math.Max(2, 2 * Tolerances.ChordTolMm * Cam.Scale);
+        foreach(STriangle t in mesh.L) {
+            // Where the ray through the point along the view direction meets the triangle.
+            Vector e1 = t.B.Minus(t.A), e2 = t.C.Minus(t.A), pv = n.Cross(e2);
+            double det = e1.Dot(pv);
+            if(Math.Abs(det) < 1e-12) continue;
+            Vector tv = o.Minus(t.A);
+            double u = tv.Dot(pv) / det;
+            if(u < -1e-9 || u > 1 + 1e-9) continue;
+            Vector qv = tv.Cross(e1);
+            double v = n.Dot(qv) / det;
+            if(v < -1e-9 || u + v > 1 + 1e-9) continue;
+            double s = e2.Dot(qv) / det;
+            if(Cam.Depth(o.Plus(n.ScaledBy(s))) > depth + tol) return true;
+        }
+        return false;
     }
 
     bool _lastHoverWasFace;
