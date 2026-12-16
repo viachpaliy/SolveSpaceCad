@@ -310,10 +310,11 @@ public static class SS
         double minWidth = VectorFont.Instance.GetWidth(capHeight, placeholder);
         Vector p3 = GW.ConstraintLabelPos(c);
         Point2d p2 = GW.Cam.ProjectPoint(p3);
+        // The dimension is kept here: the editor clears ConstraintBeingEdited when it closes,
+        // before it calls back with the new value.
         GW.ShowEditorFn?.Invoke(new Point2d(p2.X, p2.Y), fontHeight, minWidth, value, s => {
-            uint h = GW.ConstraintBeingEdited;
             GW.ConstraintBeingEdited = 0;
-            GW.EditConstraintDone(h, s);
+            GW.EditConstraintDone(hc, s);
         });
         GW.Invalidate();
     }
