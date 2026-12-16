@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>SolveSpaceCad</RootNamespace>
+    <AssemblyName>SolveSpaceCad</AssemblyName>
+    <ApplicationIcon>res\icon.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <Product>SolveSpace CAD (C#)</Product>
+    <Description>Parametric 2D/3D CAD modeled after SolveSpace, built on SolveSpace.Net, Avalonia and ProgRender.Avalonia3D.</Description>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="SolveSpace.Net.Geometry" Version="0.1.0-preview1" />
+    <PackageReference Include="SolveSpace.Net.Sketch" Version="0.1.0-preview1" />
+    <PackageReference Include="SolveSpace.Net.Surfaces" Version="0.1.0-preview1" />
+    <PackageReference Include="SolveSpace.Net.Shells" Version="0.1.0-preview1" />
+    <PackageReference Include="ACadSharp" Version="3.8.67" />
+    <PackageReference Include="ACadSharp.Formats" Version="0.0.1" />
+    <PackageReference Include="ProgRender.Avalonia3D" Version="1.0.0" />
+    <PackageReference Include="Avalonia" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Desktop" Version="11.3.23" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.23" />
+  </ItemGroup>
+
+  <!-- The original SolveSpace resources (icons, fonts, translations), copied as they are into res/. -->
+  <ItemGroup>
+    <None Remove="res\**" />
+    <Content Include="res\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
