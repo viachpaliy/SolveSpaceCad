@@ -51,6 +51,7 @@ is in `bin/Release/net8.0/<rid>/publish/`.
 - **Undo and redo**, plus cut, copy and paste (also with a transform).
 - **CAM:** toolpaths and G-code for milling (see [CAM](#cam)).
 - **Image Relief:** a relief mesh from a grayscale image, and G-code to mill it (see [Image Relief](#image-relief)).
+- **Macros:** C# scripts that build and change the model, with an editor (see [Macros](#macros)).
 - **STL links:** **New Group → Link / Assemble** also links STL meshes into the model.
 
 ### File formats
@@ -151,6 +152,61 @@ time. With **Show toolpath in 3D view** the moves are drawn over the model. **CA
 G-code** saves the program again, and **CAM → Clear Toolpath** removes the preview. The
 settings are kept between sessions in `SolveSpaceCad/relief.txt` in the application data folder.
 
+## Macros
+
+**Macro → Macro Editor** opens an editor for C# macros (C# script, `.csx`), compiled and run
+with Roslyn. The editor has C# highlighting, line numbers, search (Ctrl+F) and completion of
+the macro API (Ctrl+Space, or after a `.`). **Run** (F5) compiles the macro and runs it on the
+open sketch; **Stop** (Shift+F5) stops it. Compiler errors and the run-time error are listed
+below the text with their line: click one to go there. `Print` and `Console.WriteLine` write
+to the output.
+
+All the changes of one run are a single step for **Edit → Undo**. A macro that throws keeps
+what it did up to the error, and that is undone the same way.
+
+Macros are kept in `SolveSpaceCad/Macros` in the application data folder, which gets a few
+examples the first time it is used. **Macro → Run Macro from Library** lists its macros,
+**Run Macro File…** opens and runs any `.csx` file, and **Open Macros Folder** shows the folder.
+
+A macro sees the members of [MacroHost](Macros/MacroHost.cs) without a prefix. Lengths are in
+millimeters, and 2d coordinates are in the active workplane:
+
+```csharp
+New();                                   // refuses if the sketch has unsaved changes,
+NewSketch(XY);                           // unless New(discardChanges: true)
+var r = Rectangle(0, 0, 80, 50);         // 4 lines, joined, horizontal and vertical
+Length(r.Bottom, 80);
+Coincident(r.Bottom.Start, Origin);
+var hole = Circle(40, 25, 5);
+Diameter(hole, 10);
+Extrude(6);                              // the new group becomes active
+Print("Volume:", Volume, "mm^3");
+Save("plate.slvs");                      // paths are relative to the macro's folder
+ExportMesh("plate.stl");
+```
+
+| Area         | Members |
+|--------------|---------|
+| Model        | `Sketch`, `GW`, `ActiveGroup`, `Groups`, `GroupNamed`, `Activate`, `EntitiesOf`, `Regenerate`, `Origin`, `XY`, `YZ`, `ZX` |
+| Drawing      | `Point`, `Line`, `Polyline`, `Circle`, `Arc`, `Rectangle`, `Text`, `At` (workplane to 3d) |
+| Constraints  | `Coincident`, `Horizontal`, `Vertical`, `Distance`, `Length`, `Diameter`, `Radius`, `Equal`, `EqualRadius`, `Parallel`, `Perpendicular`, `Angle`, `OnLine`, `OnCircle`, `Midpoint`, `Fix`, `SetValue` |
+| Groups       | `NewSketch(point or workplane)`, `NewSketch3d`, `Extrude(depth, CombineAs)` |
+| Commands     | `Select`, `ClearSelection`, `Run(Command)` (menu commands without a dialog) |
+| Files        | `New`, `Open`, `Save`, `FileName`, `Import`, `ExportMesh`, `ExportView`, `ExportWireframe`, `Resolve` |
+| Analysis     | `Volume`, `Area`, `DegreesOfFreedom` |
+| CAM          | `Cam(CamOp, settings => …)`, `ExportGCode` |
+| Image Relief | `Relief(image, length, width, height, …)`, `ReliefGCode(file, settings => …)` |
+| Other        | `Print`, `Message`, `Check`, `await Yield()`, `MacroFile`, `MacroDir` |
+
+Errors that the program would show in a message box (a bad selection for a new group, for
+example) are thrown as exceptions in a macro. The macro runs on the UI thread: a long loop
+should call `await Yield()` now and then, so that the window redraws and **Stop** can work.
+The namespaces of the program (`SolveSpace.Geometry`, `SolveSpaceCad.Model`, `.UI`, `.Cam`,
+`.Relief`, `.Macros`) are imported, and `#load "other.csx"` and `#r "library.dll"` work
+relative to the macro's folder.
+
+A macro has the same rights as the program: run only macros you trust.
+
 ## Language
 
 The interface is in English. Translations from the original are in `res/locales/*.po`;
@@ -174,6 +230,7 @@ Settings are saved to `SolveSpaceCad/settings.txt` in the user's application dat
 | `--export-dir <dir>`          | Save the sketch, export it in every format, read the files back and write `log.txt`. |
 | `--cam <Operation>`           | Generate this CAM toolpath with default settings before the snapshot (repeatable). Names: `FaceMilling`, `Pocket`, `Adaptive`, `Contour`, `Drilling`, `Engraving`, `VCarving`, `DropCutter`, `Waterline`. |
 | `--relieftest <image> <out>`  | Build the relief of an image, check that it is watertight, link it into a sketch that is saved and loaded again, then run every relief strategy and check and write its G-code. |
+| `--macro <file.csx> [file.slvs]` | Run a macro without a window, on a new sketch or the given one; print its output and errors. The exit code is 0 when it ran to the end. |
 | `--camtest <file> [out]`      | Activate the last group of a `.slvs` file, run every CAM operation with default settings, check the heights of the moves, and write the G-code to `out`. Prints a report and exits. |
 
 Example:
@@ -188,9 +245,10 @@ dotnet run -- --selftest path/to/models
 |-------------|-----------------------------------------------------------------------|
 | `Program.cs`, `App.cs` | Entry point and command-line handling                       |
 | `Model/`    | The sketch model: entities, constraints, groups, expressions, the `.slvs` reader and writer, linked STL meshes |
-| `UI/`       | Main window, graphics window (drawing, mouse, menus), property browser, toolbar, fonts, CAM and Image Relief dialogs |
+| `UI/`       | Main window, graphics window (drawing, mouse, menus), property browser, toolbar, fonts, CAM and Image Relief dialogs, the macro editor |
 | `Export/`   | Import and export (DXF/DWG, SVG, PDF, STL, OBJ)                       |
 | `Relief/`   | Image Relief: height map and mesh, relief toolpaths and G-code, settings, and `--relieftest` |
+| `Macros/`   | C# macros: the macro API (`MacroHost`), compiling and running with Roslyn, the macros folder and its examples, and `--macro` |
 | `Cam/`      | The CAM module: operation settings, toolpath generation, preview, G-code, and `--camtest` |
 | `I18n.cs`   | Loading of the `.po` translations                                     |
 | `SelfTest.cs` | The `--selftest` check                                              |

@@ -412,14 +412,7 @@ public sealed class ReliefGCodeDialog : Window
         _status.Foreground = Brushes.LightSkyBlue;
         void Progress(string msg) => Dispatcher.UIThread.Post(() => _status.Text = msg);
         try {
-            Result = await Task.Run(() => {
-                var (passes, stock) = ReliefCam.ComputeToolpaths(src.Mesh, v, Progress);
-                Vector origin = ReliefCam.WorkOrigin(stock, v);
-                Progress("Writing G-code...");
-                var (text, stats) = ReliefCam.ToGCode(passes, stock, v, origin, src.Title);
-                File.WriteAllText(v.File, text);
-                return new ReliefGCodeResult(text, stats, origin, v.File, v.Preview, src.Title);
-            });
+            Result = await Task.Run(() => ReliefJob.GenerateGCode(src.Mesh, v, src.Title, Progress));
             _busy = false;
             Close();
         } catch(Exception ex) {

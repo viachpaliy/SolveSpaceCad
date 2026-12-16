@@ -8,10 +8,6 @@ using SolveSpaceCad.Relief;
 
 namespace SolveSpaceCad.UI;
 
-/// <summary>The values chosen in the relief dialog.</summary>
-public sealed record ReliefSize(double Length, double Width, double Height, double Base, int Resolution,
-                                bool Invert, bool Closed, bool KeepAspect);
-
 /// <summary>
 /// The dimensions of a relief: length (X), width (Y), height (Z), base thickness, resolution and
 /// options, with a preview of the image (ReliefSizeDialog of the FreeCAD workbench).

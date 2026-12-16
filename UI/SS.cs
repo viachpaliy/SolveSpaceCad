@@ -218,9 +218,13 @@ public static class SS
     const int MaxUndo = 100;
     static readonly LinkedList<Sketch> _undo = new(), _redo = new();
 
+    /// <summary>While above zero (a macro runs), UndoRemember adds no steps: the run is one step.</summary>
+    public static int UndoSuspended;
+
     public static void UndoRemember()
     {
         Unsaved = true;
+        if(UndoSuspended > 0) return;
         _undo.AddLast(SK.CloneStored());
         while(_undo.Count > MaxUndo) _undo.RemoveFirst();
         _redo.Clear();
@@ -247,7 +251,13 @@ public static class SS
     public static bool CanRedo => _redo.Count > 0;
 
     // ---- messages and editors ---------------------------------------------------------------
-    public static void Error(string msg) => Main?.ShowMessage(I18n.T("Error"), msg, true);
+    /// <summary>While a macro runs: takes the errors instead of a message box (it throws them).</summary>
+    public static Action<string> ErrorHook;
+    public static void Error(string msg)
+    {
+        if(ErrorHook != null) ErrorHook(msg);
+        else Main?.ShowMessage(I18n.T("Error"), msg, true);
+    }
     public static void Message(string msg) => Main?.ShowMessage(I18n.T("Message"), msg, false);
 
     public static void HideEditors()
@@ -371,11 +381,13 @@ public static class SS
     }
 
     // ---- commands -------------------------------------------------------------------------
-    static bool IsFileCommand(Command c) => c is Command.New or Command.Open or Command.OpenRecent or Command.Save
+    /// <summary>The commands that need a dialog or the window, which MainWindow runs.</summary>
+    public static bool IsFileCommand(Command c) => c is Command.New or Command.Open or Command.OpenRecent or Command.Save
         or Command.SaveAs or Command.ExportImage or Command.ExportView or Command.ExportSection or Command.ExportWireframe
         or Command.ExportMesh or Command.ExportSurfaces or Command.Import or Command.Exit or Command.GroupLink
         or Command.GroupRecent or Command.Image or Command.FullScreen or Command.ShowTextWnd or Command.Locale
-        or (>= Command.CamFaceMill and <= Command.CamExportGCode) or Command.ReliefCreate or Command.ReliefGCode;
+        or (>= Command.CamFaceMill and <= Command.CamExportGCode) or Command.ReliefCreate or Command.ReliefGCode
+        or (>= Command.MacroEditor and <= Command.MacroFolder);
 
     public static void ActivateCommand(Command id)
     {

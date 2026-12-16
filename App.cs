@@ -11,6 +11,10 @@ public sealed class App : Application
     public override void Initialize()
     {
         Styles.Add(new FluentTheme());
+        // The macro editor's text editor (AvaloniaEdit).
+        Styles.Add(new StyleInclude(new Uri("avares://SolveSpaceCad/")) {
+            Source = new Uri("avares://AvaloniaEdit/Themes/Fluent/AvaloniaEdit.xaml"),
+        });
         RequestedThemeVariant = ThemeVariant.Dark;
     }
 

@@ -24,7 +24,7 @@ public sealed class MainWindow : Window
     readonly Grid _body;
     readonly Menu _menu;
     readonly Dictionary<Command, MenuItem> _items = new();
-    MenuItem _openRecent, _linkRecent;
+    MenuItem _openRecent, _linkRecent, _macroList;
     readonly string _initialFile;
     bool _closingConfirmed;
 
@@ -248,6 +248,7 @@ public sealed class MainWindow : Window
             Command cmd = m.Cmd;
             if(cmd == Command.OpenRecent) _openRecent = item;
             else if(cmd == Command.GroupRecent) _linkRecent = item;
+            else if(cmd == Command.MacroList) _macroList = item;
             else if(cmd != Command.None) item.Click += (_, _) => SS.ActivateCommand(cmd);
             if(cmd != Command.None) _items[cmd] = item;
             parent.Items.Add(item);
@@ -288,11 +289,30 @@ public sealed class MainWindow : Window
         Check(Command.CamShowToolpath, CamJob.ShowToolpath);
         Enable(Command.CamClearToolpath, CamJob.Current != null);
         Enable(Command.CamExportGCode, CamJob.Current != null);
-        Enable(Command.ReliefGCode, ReliefMeshSources().Count > 0);
+        Enable(Command.ReliefGCode, ReliefJob.MeshSources().Count > 0);
         Enable(Command.Undo, SS.CanUndo);
         Enable(Command.Redo, SS.CanRedo);
         RebuildRecent(_openRecent, f => _ = ConfirmDiscardThen(() => SS.LoadFile(f)));
         RebuildRecent(_linkRecent, f => SS.GW.MenuGroup(Command.GroupLink, f));
+        RebuildMacroList();
+    }
+
+    /// <summary>The Macro → Run Macro from Library submenu: the .csx files of the macros folder.</summary>
+    void RebuildMacroList()
+    {
+        if(_macroList == null) return;
+        _macroList.Items.Clear();
+        List<string> macros = Macros.MacroLibrary.List();
+        if(macros.Count == 0) {
+            _macroList.Items.Add(new MenuItem { Header = "(no macros)", IsEnabled = false });
+            return;
+        }
+        foreach(string f in macros) {
+            string file = f;
+            var mi = new MenuItem { Header = Path.GetFileNameWithoutExtension(file).Replace("_", "__") };
+            mi.Click += (_, _) => MacroEditor.Open(this, file, run: true);
+            _macroList.Items.Add(mi);
+        }
     }
 
     void RebuildRecent(MenuItem parent, Action<string> act)
@@ -470,17 +490,11 @@ public sealed class MainWindow : Window
     async Task CreateRelief(string image, ReliefSize v)
     {
         // 3. The mesh, saved next to the sketch (or the image, while the sketch is unsaved).
-        string dir = SS.SaveFile != null ? Path.GetDirectoryName(SS.SaveFile) : Path.GetDirectoryName(image);
-        string stl = UniqueFile(dir, "Relief_" + Path.GetFileNameWithoutExtension(image), ".stl");
+        string stl = ReliefJob.StlPathFor(image);
         int triangles;
         Cursor = new Cursor(StandardCursorType.Wait);
         try {
-            triangles = await Task.Run(() => {
-                double[,] gray = ReliefMesh.LoadGrayscale(image, v.Resolution);
-                var mesh = ReliefMesh.Build(gray, v.Length, v.Width, v.Height, v.Base, v.Invert, v.Closed);
-                ReliefMesh.WriteBinaryStl(mesh, stl, "Relief " + Path.GetFileName(image));
-                return mesh.L.Count;
-            });
+            triangles = await Task.Run(() => ReliefJob.WriteStl(image, v, stl));
         } catch(Exception ex) {
             SS.Error("Image Relief: " + ex.Message);
             return;
@@ -489,47 +503,11 @@ public sealed class MainWindow : Window
         }
 
         // 4. Linked into the sketch, as File → Link does it.
-        SS.GW.MenuGroup(Command.GroupLink, stl);
-        // A new linked group is placed beside the model; the relief belongs at the origin, as made.
-        Group rg = SS.SK.GetGroupOrNull(SS.SK.ActiveGroup);
-        if(rg != null && rg.IsLinkedMesh) {
-            for(int i = 0; i < 3; i++) SS.SK.GetParam(rg.Param(i)).Value = 0;
-            foreach(Group gi in SS.SK.Groups) gi.Clean = false;
-            SS.GenerateAll(Sketch.Gen.All);
-        }
+        ReliefJob.Link(stl);
         SS.ActivateCommand(Command.NearestIso);
         SS.ActivateCommand(Command.ZoomToFit);
         SS.Message($"Relief: {triangles} triangles, {v.Length:0.##} x {v.Width:0.##} x {(v.Closed ? v.Base : 0) + v.Height:0.##} mm.\n\n" +
                    $"The mesh is saved as\n{stl}\nand linked into the sketch as a new group.");
-    }
-
-    static string UniqueFile(string dir, string name, string ext)
-    {
-        string f = Path.Combine(dir, name + ext);
-        for(int i = 2; File.Exists(f); i++) f = Path.Combine(dir, $"{name}-{i}{ext}");
-        return f;
-    }
-
-    /// <summary>The meshes that relief G-code can be made for: every linked STL group, then the
-    /// solid of the active group.</summary>
-    static List<ReliefMeshSource> ReliefMeshSources()
-    {
-        var l = new List<ReliefMeshSource>();
-        if(SS.SK == null) return l;
-        foreach(Group g in SS.SK.GroupsInOrder) {
-            if(!g.IsLinkedMesh || g.ThisMesh.IsEmpty || g.Suppress) continue;
-            l.Add(new ReliefMeshSource($"{g.DescriptionString()} ({Path.GetFileName(g.ImpFile)})", g.ThisMesh, g.Name));
-        }
-        Group ag = SS.SK.GetGroupOrNull(SS.SK.ActiveGroup);
-        if(ag != null) {
-            ag.GenerateDisplayItems(SS.SK);
-            // Left out when it is just the active relief again.
-            bool sameAsRelief = ag.IsLinkedMesh && ag.DisplayMesh?.L.Count == ag.ThisMesh.L.Count;
-            if(ag.DisplayMesh != null && !ag.DisplayMesh.IsEmpty && !sameAsRelief)
-                l.Add(new ReliefMeshSource($"Solid model of the active group ({ag.DescriptionString()})", ag.DisplayMesh,
-                    SS.SaveFile != null ? Path.GetFileNameWithoutExtension(SS.SaveFile) : "model"));
-        }
-        return l;
     }
 
     /// <summary>Image Relief → G-code for Relief: drop-cutter, waterline or roughing toolpaths for a
@@ -537,7 +515,7 @@ public sealed class MainWindow : Window
     async Task ReliefGCode()
     {
         LoadReliefPrefs();
-        List<ReliefMeshSource> meshes = ReliefMeshSources();
+        List<ReliefMeshSource> meshes = ReliefJob.MeshSources();
         if(meshes.Count == 0) { SS.Message("The sketch contains no mesh. Make one with Image Relief → Relief from Image."); return; }
         // The selected linked group, or the active one, or the last relief.
         int index = meshes.Count - 1;
@@ -795,6 +773,26 @@ public sealed class MainWindow : Window
                 break;
             case Command.ReliefCreate: await ReliefFromImage(); break;
             case Command.ReliefGCode: await ReliefGCode(); break;
+
+            // Macros
+            case Command.MacroEditor:
+                MacroEditor.Open(this);
+                break;
+            case Command.MacroRunFile: {
+                IStorageFolder start = await StorageProvider.TryGetFolderFromPathAsync(Macros.MacroLibrary.EnsureFolder());
+                var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
+                    Title = "Run Macro File", AllowMultiple = false, SuggestedStartLocation = start,
+                    FileTypeFilter = new[] { Type("C# macros", "csx", "cs"), FilePickerFileTypes.All },
+                });
+                string f = files.Count > 0 ? files[0].TryGetLocalPath() : null;
+                if(f != null) MacroEditor.Open(this, f, run: true);
+                break;
+            }
+            case Command.MacroList:
+                break;
+            case Command.MacroFolder:
+                MacroEditor.OpenFolder(Macros.MacroLibrary.EnsureFolder());
+                break;
             case Command.CamExportGCode: {
                 CamResult r = CamJob.Current;
                 if(r == null) { SS.Error("There is no toolpath to export. Generate one from the CAM menu first."); break; }

@@ -17,6 +17,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Avalonia.AvaloniaEdit" Version="11.4.1" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="5.13.0" />
     <PackageReference Include="SolveSpace.Net.CAM" Version="0.1.0-preview1" />
     <PackageReference Include="SolveSpace.Net.Geometry" Version="0.1.0-preview1" />
     <PackageReference Include="SolveSpace.Net.Sketch" Version="0.1.0-preview1" />

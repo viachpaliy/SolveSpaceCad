@@ -31,6 +31,8 @@ public enum Command
     CamWaterline, CamShowToolpath, CamClearToolpath, CamExportGCode,
     // Image Relief
     ReliefCreate, ReliefGCode,
+    // Macros
+    MacroEditor, MacroRunFile, MacroList, MacroFolder,
     // Help
     Locale, Website, GitHub, About,
 }
@@ -235,6 +237,13 @@ public static class Menus
         E(0, "&Image Relief", Command.None),
         E(1, "&Relief from Image...", Command.ReliefCreate),
         E(1, "&G-code for Relief...", Command.ReliefGCode),
+
+        E(0, "Macr&o", Command.None),
+        E(1, "&Macro Editor...", Command.MacroEditor),
+        E(1, "&Run Macro File...", Command.MacroRunFile),
+        E(1, "Run Macro from &Library", Command.MacroList),
+        Sep(),
+        E(1, "Open Macros &Folder", Command.MacroFolder),
 
         E(0, "&Help", Command.None),
         E(1, "&Language", Command.Locale),
