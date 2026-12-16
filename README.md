@@ -48,6 +48,8 @@ is in `bin/Release/net8.0/<rid>/publish/`.
 - **Analysis:** volume, area, perimeter, center of mass, naked edges, underconstrained
   points.
 - **Units:** millimeters, meters, inches, feet and inches.
+- **Tangent arc at point:** rounds the corner where two lines or arcs meet (**Sketch → Tangent Arc at
+  Point**; with nothing selected it shows the radius and trimming options).
 - **Undo and redo**, plus cut, copy and paste (also with a transform).
 - **CAM:** toolpaths and G-code for milling (see [CAM](#cam)).
 - **Image Relief:** a relief mesh from a grayscale image, and G-code to mill it (see [Image Relief](#image-relief)).
@@ -72,7 +74,7 @@ DXF and DWG are read and written with [ACadSharp](https://github.com/DomCR/ACadS
 
 Some of the original's commands show a "not available in this build" message:
 section and surface export, images in sketches, perspective projection, exploded view,
-tangent arc, split curves at intersection, interfering parts, trace point and step
+split curves at intersection, interfering parts, trace point and step
 dimension.
 
 ## CAM

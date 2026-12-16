@@ -218,6 +218,7 @@ public sealed partial class TextWindow
                     case Screen.ListOfStyles: ShowListOfStyles(); break;
                     case Screen.StyleInfo: ShowStyleInfo(); break;
                     case Screen.EditView: ShowEditView(); break;
+                    case Screen.TangentArc: ShowTangentArc(); break;
                     default: ShownScreen.Screen = Screen.ListOfGroups; ShowListOfGroups(); break;
                 }
             } catch(Exception ex) {
@@ -859,6 +860,37 @@ public sealed partial class TextWindow
         Printf(false, "");
         Printf(false, "The perspective may be changed in the");
         Printf(false, "configuration screen.");
+    }
+
+    /// <summary>The parameters of Sketch → Tangent Arc at Point (ShowTangentArc of src/textscreens.cpp).</summary>
+    void ShowTangentArc()
+    {
+        Printf(true, "%Ft tangent arc parameters%E");
+        Printf(true, "%Ft radius of created arc%E");
+        if(SS.TangentArcManual) {
+            Printf(false, "%Ba   %s %Fl%Ll%f[change]%E", SS.MmToString(SS.TangentArcRadius),
+                (LinkFunction)((_, _) => ShowEditControl(3, SS.MmToString(SS.TangentArcRadius, true), s => {
+                    var e = ExpressionParser.ParseConstant(s);
+                    if(e == null || e.Eval() <= 0) { SS.Error(I18n.T("The radius must be a positive number.")); return; }
+                    SS.TangentArcRadius = e.Eval() * SS.MmPerUnit;
+                    SS.SaveSettings();
+                    SS.ScheduleShowTW();
+                })));
+        } else {
+            Printf(false, "%Ba   automatic");
+        }
+        Printf(false, "");
+        Printf(false, "  %Fd%f%Ll%s  choose radius automatically%E",
+            (LinkFunction)((_, _) => { SS.TangentArcManual = !SS.TangentArcManual; SS.SaveSettings(); SS.ScheduleShowTW(); }),
+            !SS.TangentArcManual ? CheckTrue : CheckFalse);
+        Printf(false, "  %Fd%f%Ll%s  modify original entities%E",
+            (LinkFunction)((_, _) => { SS.TangentArcModify = !SS.TangentArcModify; SS.SaveSettings(); SS.ScheduleShowTW(); }),
+            SS.TangentArcModify ? CheckTrue : CheckFalse);
+        Printf(false, "");
+        Printf(false, "To create a tangent arc at a point,");
+        Printf(false, "select that point and then choose");
+        Printf(false, "Sketch -> Tangent Arc at Point.");
+        Printf(true, "(or %Fl%Ll%fback to home screen%E)", (LinkFunction)((_, _) => ScreenHome()));
     }
 
     void ShowListOfStyles()

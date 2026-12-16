@@ -36,6 +36,10 @@ public static class SS
     public static Unit ViewUnits = Unit.Mm;
     public static int AfterDecimalMm = 2, AfterDecimalInch = 3, AfterDecimalDegree = 2;
     public static double GridSpacing = 5.0;
+    // Sketch → Tangent Arc at Point: the radius (automatic, or this one in mm), and whether the
+    // two curves are trimmed (or kept as construction geometry).
+    public static bool TangentArcManual, TangentArcModify = true;
+    public static double TangentArcRadius = 10.0;
     public static double ChordTolPercent
     {
         get => Sketch.ChordTolPercent;
@@ -81,6 +85,9 @@ public static class SS
                     case "GridSpacing": double.TryParse(v, NumberStyles.Float, Inv, out GridSpacing); break;
                     case "ChordTolPercent": if(double.TryParse(v, NumberStyles.Float, Inv, out double ct)) ChordTolPercent = ct; break;
                     case "Recent": if(v.Length > 0 && RecentFiles.Count < MaxRecent) RecentFiles.Add(v); break;
+                    case "TangentArcManual": TangentArcManual = v == "1"; break;
+                    case "TangentArcModify": TangentArcModify = v == "1"; break;
+                    case "TangentArcRadius": if(double.TryParse(v, NumberStyles.Float, Inv, out double tr) && tr > 0) TangentArcRadius = tr; break;
                     case "ShowToolbar": GW.ShowToolbar = v == "1"; break;
                     case "ShowTextWindow": GW.ShowTextWindow = v == "1"; break;
                 }
@@ -99,6 +106,9 @@ public static class SS
                 "AfterDecimalDegree=" + AfterDecimalDegree,
                 "GridSpacing=" + GridSpacing.ToString("R", Inv),
                 "ChordTolPercent=" + ChordTolPercent.ToString("R", Inv),
+                "TangentArcManual=" + (TangentArcManual ? "1" : "0"),
+                "TangentArcModify=" + (TangentArcModify ? "1" : "0"),
+                "TangentArcRadius=" + TangentArcRadius.ToString("R", Inv),
                 "ShowToolbar=" + (GW.ShowToolbar ? "1" : "0"),
                 "ShowTextWindow=" + (GW.ShowTextWindow ? "1" : "0"),
             };
@@ -483,6 +493,18 @@ public static class SS
                 break;
             case Command.Construction: GW.ToggleConstruction(); break;
             case Command.TangentArc:
+                GW.GroupSelection();
+                if(GW.Gs.N == 1 && GW.Gs.Points == 1) {
+                    GW.MakeTangentArc();
+                } else if(GW.Gs.N != 0) {
+                    Error(I18n.T("Bad selection for tangent arc at point. Select a single point, or select nothing to set up arc parameters."));
+                } else {
+                    TW.GoToScreen(TextWindow.Screen.TangentArc);
+                    if(!GW.ShowTextWindow) ActivateCommand(Command.ShowTextWnd);
+                    ScheduleShowTW();
+                    GW.Invalidate();
+                }
+                break;
             case Command.SplitCurves:
                 Message(I18n.T("This command is not available in this build."));
                 break;
