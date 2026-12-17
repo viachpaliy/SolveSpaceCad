@@ -25,20 +25,29 @@ public static class TdTemplates
             list.Add(($"{n} Landscape", $"builtin:{n} Landscape"));
             list.Add(($"{n} Portrait", $"builtin:{n} Portrait"));
         }
-        string iso = TdResources.FreeCadDir("Templates");
-        if(iso != null) {
+        // FreeCAD's templates: those that come with SolveSpaceCad, then the rest of an installed FreeCAD's.
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach(string root in TdResources.Roots) {
+            string dir = Path.Combine(root, "Templates");
+            if(!Directory.Exists(dir)) continue;
             try {
-                foreach(string f in Directory.GetFiles(iso, "*.svg", SearchOption.AllDirectories)
+                foreach(string f in Directory.GetFiles(dir, "*.svg", SearchOption.AllDirectories)
                                              .Where(f => !f.Contains("localized") && !f.Contains("titleblocks"))
-                                             .OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
-                    list.Add(("FreeCAD: " + Path.GetFileNameWithoutExtension(f), f));
+                                             .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)) {
+                    if(!seen.Add(Path.GetRelativePath(dir, f))) continue;
+                    list.Add((Pretty(f), TdResources.ToReference(f)));
+                }
             } catch(Exception) { }
         }
         return list;
     }
 
     public static string DisplayName(string reference) =>
-        reference == null ? "" : reference.StartsWith("builtin:", StringComparison.Ordinal) ? reference[8..] : Path.GetFileNameWithoutExtension(reference);
+        reference == null ? "" : reference.StartsWith("builtin:", StringComparison.Ordinal) ? reference[8..] : Pretty(TdResources.Resolve(reference));
+
+    /// <summary>"A4_Landscape_ISO5457_advanced.svg" as "A4 Landscape ISO 5457 advanced".</summary>
+    static string Pretty(string file) =>
+        Path.GetFileNameWithoutExtension(file).Replace("ISO5457", "ISO 5457").Replace('_', ' ');
 
     static readonly Dictionary<string, (DateTime, SvgDrawing)> _cache = new();
 
@@ -47,13 +56,14 @@ public static class TdTemplates
     {
         reference ??= Default;
         DateTime stamp = DateTime.MinValue;
+        string file = TdResources.Resolve(reference);
         if(!reference.StartsWith("builtin:", StringComparison.Ordinal)) {
-            try { stamp = File.GetLastWriteTimeUtc(reference); } catch(Exception) { }
+            try { stamp = File.GetLastWriteTimeUtc(file); } catch(Exception) { }
         }
         if(_cache.TryGetValue(reference, out var c) && c.Item1 == stamp) return c.Item2;
         SvgDrawing d;
         try {
-            d = reference.StartsWith("builtin:", StringComparison.Ordinal) ? SvgDrawing.Parse(BuiltIn(reference[8..])) : SvgDrawing.Load(reference);
+            d = reference.StartsWith("builtin:", StringComparison.Ordinal) ? SvgDrawing.Parse(BuiltIn(reference[8..])) : SvgDrawing.Load(file);
         } catch(Exception) {
             d = SvgDrawing.Parse(BuiltIn("A4 Landscape"));
         }

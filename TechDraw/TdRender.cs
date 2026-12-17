@@ -442,8 +442,9 @@ public static class TdRender
 
     static readonly Dictionary<string, (DateTime, SvgDrawing)> _symbols = new();
 
-    public static SvgDrawing LoadSymbol(string file)
+    public static SvgDrawing LoadSymbol(string reference)
     {
+        string file = TdResources.Resolve(reference);
         if(string.IsNullOrEmpty(file) || !File.Exists(file)) return null;
         DateTime t = File.GetLastWriteTimeUtc(file);
         lock(_symbols) {
@@ -469,7 +470,7 @@ public static class TdRender
     {
         SvgDrawing d = LoadSymbol(s.File);
         if(d == null) {
-            if(opt.Screen) p.Text($"{s}: can't read {Path.GetFileName(s.File)}", new(s.X, s.Y), new TdFont(3), 0, TdHAlign.Center, TdVAlign.Middle, RgbaColor.From(180, 40, 40));
+            if(opt.Screen) p.Text($"{s}: can't read {Path.GetFileName(TdResources.Resolve(s.File))}", new(s.X, s.Y), new TdFont(3), 0, TdHAlign.Center, TdVAlign.Middle, RgbaColor.From(180, 40, 40));
             return;
         }
         var map = SymbolMap(s, d);

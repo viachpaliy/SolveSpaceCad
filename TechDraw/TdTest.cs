@@ -119,9 +119,7 @@ internal static class TdTest
 
         page.Items.Add(new TdBalloon { Id = page.NewId("Balloon"), View = right.Id, Target = new V3(60, 20, 20), Text = "1", BU = 30, BV = 30 });
         page.Items.Add(new TdAnnotation { Id = page.NewId("Annotation"), Text = "Break all sharp edges\nUnless noted: ISO 2768-m", Size = 3.5, X = 25, Y = 40 });
-        string symbol = TdResources.FreeCadFile("Symbols", "surface-roughness-symbols", "ISO", "Ra.svg");
-        if(symbol == null && TdResources.FreeCadDir("Symbols") is string sd)
-            symbol = Directory.GetFiles(sd, "*.svg", SearchOption.AllDirectories).FirstOrDefault();
+        string symbol = TdResources.ToReference(TdResources.ResourceFile("Symbols", "surface-roughness-symbols", "Roughness.svg"));
         if(symbol != null) {
             page.Items.Add(new TdSymbol { Id = page.NewId("Symbol"), File = symbol, X = 160, Y = 60 });
             Check(TdRender.LoadSymbol(symbol) != null, "symbol " + Path.GetFileName(symbol) + " read");
@@ -162,6 +160,26 @@ internal static class TdTest
             Check(t20 != null && Math.Abs(t20.Rotation - Math.PI / 2) < 1e-3, $"DXF has the 20 dimension's text, turned a quarter ({t20?.Rotation:0.####})");
         } catch(Exception ex) {
             Check(false, "DXF read back: " + ex.Message);
+        }
+
+        // ---- the resources that come with the program ----
+        string res = TdResources.BundledRoot;
+        Check(res != null, "res/techdraw found beside the program");
+        if(res != null) {
+            bool Ours(string f) => f != null && Path.GetFullPath(f).StartsWith(Path.GetFullPath(res), StringComparison.OrdinalIgnoreCase);
+            Check(Ours(TdResources.ResourceFile("PAT", "FCPAT.pat")) && TdPattern.All.Count > 12, $"FreeCAD's hatch patterns from res/techdraw ({TdPattern.All.Count} patterns)");
+            Check(Ours(TdFonts.File), "osifont from res/techdraw: " + Path.GetFileName(TdFonts.File));
+            Check(symbol != null && symbol.StartsWith(TdResources.Prefix), "symbol stored as " + symbol);
+            var isoRefs = TdTemplates.Available().Where(t => t.Ref.StartsWith("res:Templates/ISO/")).ToList();
+            Check(isoRefs.Count == 18, $"{isoRefs.Count} ISO 5457 templates from res/techdraw");
+            var iso = isoRefs.FirstOrDefault(t => t.Ref.EndsWith("A4_Landscape_ISO5457_advanced.svg"));
+            SvgDrawing tpl = TdTemplates.Load(iso.Ref);
+            Check(Near(tpl.Width, 297) && Near(tpl.Height, 210) && tpl.Fields.Count >= 8, $"{iso.Name}: {tpl.Width:0} x {tpl.Height:0} mm, {tpl.Fields.Count} fields ({string.Join(", ", tpl.Fields.Take(6).Select(f => f.Key))}…)");
+            page.Template = iso.Ref;
+            foreach(var (k, _) in tpl.Fields) if(k.Contains("title", StringComparison.OrdinalIgnoreCase) && !k.Contains("sub")) page.Fields[k] = "Block with hole";
+            TdExport.Export(page, geom, Path.Combine(outDir, "block-iso.png"));
+            TdExport.Export(page, geom, Path.Combine(outDir, "block-iso.pdf"));
+            Check(File.Exists(Path.Combine(outDir, "block-iso.png")), "page drawn on the ISO 5457 template");
         }
 
         Console.WriteLine(_bad == 0 ? "all checks passed" : $"{_bad} check(s) failed");

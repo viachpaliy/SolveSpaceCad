@@ -478,7 +478,7 @@ public sealed class TechDrawWindow : Window
     async void InsertSymbol()
     {
         IStorageFolder start = null;
-        string dir = TdResources.FreeCadDir("Symbols");
+        string dir = TdResources.ResourceDir("Symbols");
         if(dir != null) start = await StorageProvider.TryGetFolderFromPathAsync(dir);
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions {
             Title = "Insert SVG Symbol", AllowMultiple = false, SuggestedStartLocation = start,
@@ -488,7 +488,7 @@ public sealed class TechDrawWindow : Window
         if(f == null) return;
         if(TdRender.LoadSymbol(f) == null) { SS.Error($"Can't read the symbol \"{f}\"."); return; }
         Point2d at = PageMiddle();
-        var s = new TdSymbol { Id = Page.NewId("Symbol"), Label = Path.GetFileNameWithoutExtension(f), File = f, X = at.X, Y = at.Y };
+        var s = new TdSymbol { Id = Page.NewId("Symbol"), Label = Path.GetFileNameWithoutExtension(f), File = TdResources.ToReference(f), X = at.X, Y = at.Y };
         Page.Items.Add(s);
         Select(s);
         Changed(false);
@@ -960,7 +960,7 @@ public sealed class TechDrawWindow : Window
                 AddRow("Height", Number(a.Size, v => a.Size = v, false, 0.5));
                 break;
             case TdSymbol s: {
-                AddRow("File", new TextBlock { Text = Path.GetFileName(s.File), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
+                AddRow("File", new TextBlock { Text = Path.GetFileName(TdResources.Resolve(s.File)), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis });
                 AddRow("Scale", Number(s.Scale, v => s.Scale = v, false, 1e-3));
                 AddRow("Rotation", Number(s.Rotation, v => s.Rotation = v, false));
                 SvgDrawing svg = TdRender.LoadSymbol(s.File);

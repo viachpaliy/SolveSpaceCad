@@ -123,7 +123,7 @@ public static class TdFonts
     {
         get {
             if(_file == null) {
-                string dir = TdResources.FreeCadDir("Resources/fonts");
+                string dir = TdResources.ResourceDir(Path.Combine("Resources", "fonts"));
                 _file = dir == null ? "" : Directory.GetFiles(dir, "osifont*.ttf").FirstOrDefault() ?? "";
             }
             return _file;

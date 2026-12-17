@@ -163,8 +163,9 @@ workbench. **TechDraw → TechDraw Window** opens the drawings. A toolbar is on 
 sheet is in the middle, and the pages, the items of the page and the properties of the selected
 item are on the right.
 
-- **Pages** use a template: built-in ISO sheets A4 to A0 (landscape and portrait) with a frame,
-  grid zones and a title block. If FreeCAD is installed, its SVG templates are listed too. The
+- **Pages** use a template: simple built-in ISO sheets A4 to A0 (landscape and portrait), or
+  FreeCAD's ISO 5457 templates (A4 to A0, advanced, minimal and without a title block), which come
+  with the program. If FreeCAD is installed, its other templates are listed too. The
   title block fields are edited in the page's properties. The page also sets the scale, first
   angle (ISO) or third angle (ASME) projection, the ISO 128 line group, text height and decimals.
 - **Views** show a solid of the model with hidden lines removed. Visible edges are thick, hidden
@@ -173,16 +174,15 @@ item are on the right.
   Group** places front, top, right, left, bottom, rear and isometric views around the front
   view, in first or third angle.
 - **Section views**: click the point of the cutting plane on a view. The section is cut and its
-  face is hatched with an ANSI/ISO pattern; FreeCAD's `FCPAT.pat` patterns are added if FreeCAD
-  is installed. The base view shows the cutting line, its arrows and the letter.
+  face is hatched with an ANSI/ISO pattern or one of FreeCAD's `FCPAT.pat` patterns. The base view shows the cutting line, its arrows and the letter.
 - **Detail views**: click the middle of the detail on a view. It is drawn magnified (2:1 by
   default), and a circle and letter mark it on its base view.
 - **Dimensions** (ISO 129): length, horizontal, vertical, radius, diameter and angle. Click points
   or edges of a view; points snap to vertices and circle centers. Dimensions are attached to
   points of the model, so they follow when the model changes. Drag a dimension to move its text.
   Its text can be overridden (`%` stands for the value) and can carry a tolerance.
-- **Balloons**, **text annotations** and **SVG symbols**: FreeCAD's welding, surface finish and
-  GD&T symbols if FreeCAD is installed, or any SVG file.
+- **Balloons**, **text annotations** and **SVG symbols**: FreeCAD's welding, surface finish,
+  GD&T and other symbols, or any SVG file.
 - **Export** a page as **PDF, SVG, DXF, DWG** or PNG, or all pages as one PDF. In DXF/DWG the
   lines are on layers by type (VISIBLE, HIDDEN, CENTER, SECTION, HATCH, THIN, TEXT…), with the
   HIDDEN and CENTER line types and ISO line weights. Circles stay circles.
@@ -193,8 +193,13 @@ and Esc to cancel a tool. The views are computed on a worker thread and recomput
 window is activated after the model has changed, or with F5.
 
 The drawings are saved with the model, in `model.techdraw` (JSON) next to `model.slvs`. The
-lettering uses osifont from FreeCAD's TechDraw when it is installed, otherwise a system font.
-Undo does not cover the drawings.
+lettering uses osifont (ISO 3098). Undo does not cover the drawings.
+
+The templates, fonts, hatch patterns and symbols in `res/techdraw` are copied from FreeCAD's
+TechDraw workbench, under their own licenses (CC0, LGPL-2.0-or-later, GPL with the font
+exception, CC BY 4.0). See [res/techdraw/NOTICE.md](res/techdraw/NOTICE.md). A drawing refers to
+them as `res:…`, so it opens on any computer; an installed FreeCAD's other templates and symbols
+can be used as well.
 
 ## Macros
 
@@ -298,8 +303,9 @@ dotnet run -- --selftest path/to/models
 | `Cam/`      | The CAM module: operation settings, toolpath generation, preview, G-code, and `--camtest` |
 | `I18n.cs`   | Loading of the `.po` translations                                     |
 | `SelfTest.cs` | The `--selftest` check                                              |
-| `res/`      | Icons, fonts and translations from the original SolveSpace            |
+| `res/`      | Icons, fonts and translations from the original SolveSpace; `res/techdraw`: templates, fonts, hatch patterns and symbols from FreeCAD's TechDraw (see its `NOTICE.md`) |
 
 ## License
 
-GNU General Public License v3.0. See [COPYING.txt](COPYING.txt).
+GNU General Public License v3.0. See [COPYING.txt](COPYING.txt). The resources in
+`res/techdraw` keep their own licenses, listed in [res/techdraw/NOTICE.md](res/techdraw/NOTICE.md).

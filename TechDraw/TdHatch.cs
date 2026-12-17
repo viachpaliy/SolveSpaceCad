@@ -87,7 +87,7 @@ public sealed class TdPattern
             if(_all != null) return _all;
             _all = Parse(BuiltIn);
             try {
-                string pat = TdResources.FreeCadFile("PAT", "FCPAT.pat");
+                string pat = TdResources.ResourceFile("PAT", "FCPAT.pat");
                 if(pat != null)
                     foreach(TdPattern p in Parse(File.ReadAllText(pat)))
                         if(!_all.Any(a => a.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase))) _all.Add(p);
@@ -165,9 +165,65 @@ public sealed class TdPattern
     }
 }
 
-/// <summary>Where FreeCAD keeps TechDraw's templates, patterns and symbols, when it is installed.</summary>
+/// <summary>
+/// TechDraw's templates, fonts, hatch patterns and symbols: those that come with SolveSpaceCad
+/// (res/techdraw, copied from FreeCAD, see its NOTICE.md), then those of an installed FreeCAD.
+/// A file of res/techdraw is referred to as "res:relative/path", so that drawings that use it
+/// open on any computer.
+/// </summary>
 public static class TdResources
 {
+    public const string Prefix = "res:";
+    static string _bundled;
+
+    /// <summary>res/techdraw beside the program, or null.</summary>
+    public static string BundledRoot
+    {
+        get {
+            if(_bundled == null) {
+                string d = Path.Combine(AppContext.BaseDirectory, "res", "techdraw");
+                _bundled = Directory.Exists(d) ? d : "";
+            }
+            return _bundled == "" ? null : _bundled;
+        }
+    }
+
+    /// <summary>Where to look, the program's own resources first.</summary>
+    public static IEnumerable<string> Roots => new[] { BundledRoot, FreeCadRoot }.Where(r => r != null);
+
+    /// <summary>The first of the roots that has the file.</summary>
+    public static string ResourceFile(params string[] parts)
+    {
+        foreach(string r in Roots) {
+            string f = Path.Combine(new[] { r }.Concat(parts).ToArray());
+            if(File.Exists(f)) return f;
+        }
+        return null;
+    }
+
+    /// <summary>The first of the roots that has the folder.</summary>
+    public static string ResourceDir(string name) => ResourceDirs(name).FirstOrDefault();
+
+    public static IEnumerable<string> ResourceDirs(string name) =>
+        Roots.Select(r => Path.Combine(r, name)).Where(Directory.Exists);
+
+    /// <summary>A file as it is stored in a drawing: "res:…" for the program's own files.</summary>
+    public static string ToReference(string file)
+    {
+        if(file == null || BundledRoot == null) return file;
+        string full = Path.GetFullPath(file), root = Path.GetFullPath(BundledRoot) + Path.DirectorySeparatorChar;
+        return full.StartsWith(root, StringComparison.OrdinalIgnoreCase) ? Prefix + full[root.Length..].Replace('\\', '/') : file;
+    }
+
+    /// <summary>The file a stored reference names. A "res:" file missing here (an older or a
+    /// trimmed install) is looked for in FreeCAD's folder too.</summary>
+    public static string Resolve(string reference)
+    {
+        if(reference == null || !reference.StartsWith(Prefix, StringComparison.Ordinal)) return reference;
+        string[] parts = reference[Prefix.Length..].Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return ResourceFile(parts) ?? Path.Combine(new[] { BundledRoot ?? "" }.Concat(parts).ToArray());
+    }
+
     static string _root;
     static bool _searched;
 
