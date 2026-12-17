@@ -790,6 +790,12 @@ public sealed class MainWindow : Window
             }
             case Command.MacroList:
                 break;
+            // TechDraw
+            case Command.TechDrawWindow: TechDrawWindow.Open(this); break;
+            case Command.TechDrawNewPage: TechDrawWindow.Open(this).CommandNewPage(); break;
+            case Command.TechDrawView: TechDrawWindow.Open(this).CommandInsertView(); break;
+            case Command.TechDrawProjGroup: TechDrawWindow.Open(this).CommandInsertProjGroup(); break;
+            case Command.TechDrawExport: TechDrawWindow.Open(this).CommandExport(); break;
             case Command.MacroFolder:
                 MacroEditor.OpenFolder(Macros.MacroLibrary.EnsureFolder());
                 break;

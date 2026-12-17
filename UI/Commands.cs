@@ -33,6 +33,8 @@ public enum Command
     ReliefCreate, ReliefGCode,
     // Macros
     MacroEditor, MacroRunFile, MacroList, MacroFolder,
+    // TechDraw
+    TechDrawWindow, TechDrawNewPage, TechDrawView, TechDrawProjGroup, TechDrawExport,
     // Help
     Locale, Website, GitHub, About,
 }
@@ -237,6 +239,15 @@ public static class Menus
         E(0, "&Image Relief", Command.None),
         E(1, "&Relief from Image...", Command.ReliefCreate),
         E(1, "&G-code for Relief...", Command.ReliefGCode),
+
+        E(0, "&TechDraw", Command.None),
+        E(1, "TechDraw &Window", Command.TechDrawWindow),
+        E(1, "&New Drawing Page", Command.TechDrawNewPage),
+        Sep(),
+        E(1, "Insert &View of the Model", Command.TechDrawView),
+        E(1, "Insert &Projection Group", Command.TechDrawProjGroup),
+        Sep(),
+        E(1, "&Export Page...", Command.TechDrawExport),
 
         E(0, "Macr&o", Command.None),
         E(1, "&Macro Editor...", Command.MacroEditor),

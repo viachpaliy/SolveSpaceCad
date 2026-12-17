@@ -335,6 +335,7 @@ public static class SS
         SK = Sketch.NewFile();
         SaveFile = null;
         AfterLoad();
+        TechDraw.TdDocument.OnModelLoaded(null);
     }
 
     public static bool LoadFile(string file)
@@ -350,6 +351,8 @@ public static class SS
         SaveFile = Path.GetFullPath(file);
         AddToRecent(file);
         AfterLoad();
+        // The drawings of the model, kept beside it.
+        TechDraw.TdDocument.OnModelLoaded(SaveFile);
         return true;
     }
 
@@ -379,6 +382,7 @@ public static class SS
             SK.ViewRight = GW.Cam.ProjRight; SK.ViewUp = GW.Cam.ProjUp;
             SK.ViewOffset = GW.Cam.Offset; SK.ViewScale = GW.Cam.Scale;
             SlvsFile.Save(SK, file);
+            TechDraw.TdDocument.OnModelSaved(Path.GetFullPath(file));
         } catch(Exception ex) {
             Error(string.Format(I18n.T("Couldn't write to file '{0}'"), file) + "\n" + ex.Message);
             return false;
@@ -397,7 +401,8 @@ public static class SS
         or Command.ExportMesh or Command.ExportSurfaces or Command.Import or Command.Exit or Command.GroupLink
         or Command.GroupRecent or Command.Image or Command.FullScreen or Command.ShowTextWnd or Command.Locale
         or (>= Command.CamFaceMill and <= Command.CamExportGCode) or Command.ReliefCreate or Command.ReliefGCode
-        or (>= Command.MacroEditor and <= Command.MacroFolder);
+        or (>= Command.MacroEditor and <= Command.MacroFolder)
+        or (>= Command.TechDrawWindow and <= Command.TechDrawExport);
 
     public static void ActivateCommand(Command id)
     {

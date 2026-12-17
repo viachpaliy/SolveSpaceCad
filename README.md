@@ -53,6 +53,8 @@ is in `bin/Release/net8.0/<rid>/publish/`.
 - **Undo and redo**, plus cut, copy and paste (also with a transform).
 - **CAM:** toolpaths and G-code for milling (see [CAM](#cam)).
 - **Image Relief:** a relief mesh from a grayscale image, and G-code to mill it (see [Image Relief](#image-relief)).
+- **TechDraw:** 2D drawings of the model with views, sections, details, dimensions and annotations,
+  exported to PDF, SVG, DXF and DWG (see [TechDraw](#techdraw)).
 - **Macros:** C# scripts that build and change the model, with an editor (see [Macros](#macros)).
 - **STL links:** **New Group → Link / Assemble** also links STL meshes into the model.
 
@@ -154,6 +156,46 @@ time. With **Show toolpath in 3D view** the moves are drawn over the model. **CA
 G-code** saves the program again, and **CAM → Clear Toolpath** removes the preview. The
 settings are kept between sessions in `SolveSpaceCad/relief.txt` in the application data folder.
 
+## TechDraw
+
+The TechDraw module makes 2D technical drawings of the model, after FreeCAD's TechDraw
+workbench. **TechDraw → TechDraw Window** opens the drawings. A toolbar is on the left, the
+sheet is in the middle, and the pages, the items of the page and the properties of the selected
+item are on the right.
+
+- **Pages** use a template: built-in ISO sheets A4 to A0 (landscape and portrait) with a frame,
+  grid zones and a title block. If FreeCAD is installed, its SVG templates are listed too. The
+  title block fields are edited in the page's properties. The page also sets the scale, first
+  angle (ISO) or third angle (ASME) projection, the ISO 128 line group, text height and decimals.
+- **Views** show a solid of the model with hidden lines removed. Visible edges are thick, hidden
+  edges are dashed and optional, smooth (tangent) edges are optional, and circles get center
+  marks. **Insert View** uses the direction of the main window's view. **Insert Projection
+  Group** places front, top, right, left, bottom, rear and isometric views around the front
+  view, in first or third angle.
+- **Section views**: click the point of the cutting plane on a view. The section is cut and its
+  face is hatched with an ANSI/ISO pattern; FreeCAD's `FCPAT.pat` patterns are added if FreeCAD
+  is installed. The base view shows the cutting line, its arrows and the letter.
+- **Detail views**: click the middle of the detail on a view. It is drawn magnified (2:1 by
+  default), and a circle and letter mark it on its base view.
+- **Dimensions** (ISO 129): length, horizontal, vertical, radius, diameter and angle. Click points
+  or edges of a view; points snap to vertices and circle centers. Dimensions are attached to
+  points of the model, so they follow when the model changes. Drag a dimension to move its text.
+  Its text can be overridden (`%` stands for the value) and can carry a tolerance.
+- **Balloons**, **text annotations** and **SVG symbols**: FreeCAD's welding, surface finish and
+  GD&T symbols if FreeCAD is installed, or any SVG file.
+- **Export** a page as **PDF, SVG, DXF, DWG** or PNG, or all pages as one PDF. In DXF/DWG the
+  lines are on layers by type (VISIBLE, HIDDEN, CENTER, SECTION, HATCH, THIN, TEXT…), with the
+  HIDDEN and CENTER line types and ISO line weights. Circles stay circles.
+
+Drag items to move them; dragging a view of a projection group moves the whole group. Use the
+wheel to zoom and the middle or right button to pan. Press F to fit the sheet, Delete to delete
+and Esc to cancel a tool. The views are computed on a worker thread and recomputed when the
+window is activated after the model has changed, or with F5.
+
+The drawings are saved with the model, in `model.techdraw` (JSON) next to `model.slvs`. The
+lettering uses osifont from FreeCAD's TechDraw when it is installed, otherwise a system font.
+Undo does not cover the drawings.
+
 ## Macros
 
 **Macro → Macro Editor** opens an editor for C# macros (C# script, `.csx`), compiled and run
@@ -233,6 +275,7 @@ Settings are saved to `SolveSpaceCad/settings.txt` in the user's application dat
 | `--cam <Operation>`           | Generate this CAM toolpath with default settings before the snapshot (repeatable). Names: `FaceMilling`, `Pocket`, `Adaptive`, `Contour`, `Drilling`, `Engraving`, `VCarving`, `DropCutter`, `Waterline`. |
 | `--relieftest <image> <out>`  | Build the relief of an image, check that it is watertight, link it into a sketch that is saved and loaded again, then run every relief strategy and check and write its G-code. |
 | `--macro <file.csx> [file.slvs]` | Run a macro without a window, on a new sketch or the given one; print its output and errors. The exit code is 0 when it ran to the end. |
+| `--techdrawtest <out>`        | Model a block with a hole, draw it on a page (projection group, section, detail, dimensions, balloon, annotation, symbol), check the views, save and read the `.techdraw` file, and export the page as SVG, PDF, DXF, DWG and PNG. |
 | `--camtest <file> [out]`      | Activate the last group of a `.slvs` file, run every CAM operation with default settings, check the heights of the moves, and write the G-code to `out`. Prints a report and exits. |
 
 Example:
@@ -247,10 +290,11 @@ dotnet run -- --selftest path/to/models
 |-------------|-----------------------------------------------------------------------|
 | `Program.cs`, `App.cs` | Entry point and command-line handling                       |
 | `Model/`    | The sketch model: entities, constraints, groups, expressions, the `.slvs` reader and writer, linked STL meshes |
-| `UI/`       | Main window, graphics window (drawing, mouse, menus), property browser, toolbar, fonts, CAM and Image Relief dialogs, the macro editor |
+| `UI/`       | Main window, graphics window (drawing, mouse, menus), property browser, toolbar, fonts, CAM and Image Relief dialogs, the macro editor, the TechDraw window |
 | `Export/`   | Import and export (DXF/DWG, SVG, PDF, STL, OBJ)                       |
 | `Relief/`   | Image Relief: height map and mesh, relief toolpaths and G-code, settings, and `--relieftest` |
 | `Macros/`   | C# macros: the macro API (`MacroHost`), compiling and running with Roslyn, the macros folder and its examples, and `--macro` |
+| `TechDraw/` | TechDraw: the drawing model and `.techdraw` file, hidden line removal, sections, hatching, SVG templates and symbols, page drawing, export, and `--techdrawtest` |
 | `Cam/`      | The CAM module: operation settings, toolpath generation, preview, G-code, and `--camtest` |
 | `I18n.cs`   | Loading of the `.po` translations                                     |
 | `SelfTest.cs` | The `--selftest` check                                              |
