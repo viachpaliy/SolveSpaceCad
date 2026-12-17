@@ -201,6 +201,24 @@ exception, CC BY 4.0). See [res/techdraw/NOTICE.md](res/techdraw/NOTICE.md). A d
 them as `res:…`, so it opens on any computer; an installed FreeCAD's other templates and symbols
 can be used as well.
 
+> **Warning: templates and symbols from an installed FreeCAD.** If FreeCAD is installed, the
+> template list and the symbol dialog also offer files from its own folder (for example the ASME
+> templates, or any SVG under `C:\Program Files\FreeCAD …`). A drawing stores such a file by its
+> full path, not as `res:…`. On a computer without that FreeCAD, or after FreeCAD is updated,
+> moved or removed, the drawing opens, but:
+>
+> - a missing template is replaced by the built-in A4 sheet, and its title block is lost;
+> - a missing symbol is not drawn and is left out of exported files (on the screen it shows as
+>   "can't read …").
+>
+> For drawings that you share or keep, use the templates and symbols that come with the program
+> (`res/techdraw`), or copy the file you need into `res/techdraw` (keeping its license, see
+> `NOTICE.md`) before you use it.
+>
+> The program must also be shipped with its `res/techdraw` folder. Without it, only the built-in
+> templates and hatch patterns remain, the lettering falls back to a system font, and drawings
+> that use `res:…` files lose those templates and symbols in the same way.
+
 ## Macros
 
 **Macro → Macro Editor** opens an editor for C# macros (C# script, `.csx`), compiled and run
